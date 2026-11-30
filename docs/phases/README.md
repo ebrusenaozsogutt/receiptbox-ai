@@ -1,6 +1,6 @@
 # Implementation Phases
 
-17 phases, each small enough for one focused Claude Code session series (≈ 2–4 working days). **Strictly sequential.** Each phase file has the same structure: Goal · Depends on · Read first · Scope · Out of scope · Deliverables · Acceptance criteria · Tests · Manual check for the owner.
+18 phases, each small enough for one focused Claude Code session series (≈ 2–4 working days). **Strictly sequential.** Each phase file has the same structure: Goal · Depends on · Read first · Scope · Out of scope · Deliverables · Acceptance criteria · Tests · Manual check for the owner.
 
 | Phase | File | Week | Main output |
 |---|---|---|---|
@@ -21,6 +21,7 @@
 | P14 | [P14_ai_assistant.md](P14_ai_assistant.md) | 12 | Tool-calling assistant + chat UI |
 | P15 | [P15_evaluation.md](P15_evaluation.md) | 13 | E1–E4 experiments, result tables |
 | P16 | [P16_hardening_demo.md](P16_hardening_demo.md) | 14 | Security tests, demo data, release APK |
+| P17 | [P17_launch_readiness.md](P17_launch_readiness.md) | 15–17 | Cloud backend (free tiers), Google Play closed test → production |
 
 ## Parallel tracks (owner)
 
@@ -33,6 +34,7 @@
 - **M2 (end of week 9):** bank screenshots + matching + installments work. *Core thesis contribution done.*
 - **M3 (end of week 12):** full MVP incl. assistant.
 - **M4 (end of week 14):** evaluation results + demo-ready APK.
+- **M5 (week 17):** app live on Google Play with a free-tier cloud backend.
 
 If behind schedule: cut in this order → P13 budget notifications, P11 yearly view, assistant tools `compare_periods`/`find_documents`. Never cut P09, P10, P15.
 
