@@ -63,17 +63,19 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
     - With one OCR-like error: IBAN 67 %, card 61 %, phone 49 %, TCKN 3 %.
     - False positives: 0 % on totals, dates, times, invalid TCKNs, Luhn-invalid numbers, tax numbers and receipt numbers, but **13 %** on EAN-13 barcodes (masked as cards).
     - Overall recall 84.3 %, false-positive rate 0.8 %.
-  - **E3 assistant, partial: 40/88 questions.** The free-tier day ended at 80 requests, 2 per question.
-    - Tool selection 100 %, correct answers 95.0 % [87.5–100], numeric correctness 94.7 % (n = 38).
-    - First-answer hallucination 0 %. Median latency 2.4 s, p95 3.1 s.
-    - Both wrong answers resolved "geçen ay" to October 2025 instead of 2026 (the numbers themselves were the tool's).
-    - The remaining 48 questions run on the next days with the same command; the first 40 replay from the committed cache.
+  - **E3 assistant, partial: 75/88 questions** (40 on 2026-11-27, 35 more on 2026-11-30; each day stopped at the 80-request budget, 79 real requests for the 35 new questions).
+    - Tool selection 98.7 % [96.0–100] (n = 75), correct answers 94.7 % [89.3–98.7] (n = 75), numeric correctness 96.7 % [91.7–100] (n = 60).
+    - No-data answers 2/2 correct. Out-of-scope: none asked yet (n = 0).
+    - First-answer hallucination 0 %, unsupported numbers in final answers 0 %. Outcomes: 74 answered, 1 templated.
+    - Latency median 2.5 s, p95 8.6 s, max 13.3 s.
+    - Wrong answers (4): A02 and B02 resolved "geçen ay" to October 2025 instead of 2026 (the numbers themselves were the tool's); E04 gave the right amount but not the merchant (Migros); F09 ("Kulaklığın faturası nerede?") called `search_products` instead of `find_documents` and ended with a templated product list. No single pattern among the new ones.
+    - The remaining 13 questions (from G08) run on the next day with the same command; the first 75 replay from the committed cache.
   - E1 and E2 have no numbers yet: they need the owner's labelled receipts and pairs (part B).
 - Tests added: backend **1488** (was 1473): the daily cap (gate on PostgreSQL, quota day, shared counter, API 429 for receipts and the assistant), provider cap, cache, pacing and S5 tests. Harness **44** (metrics, E1, labelling, E2, E3 scoring and question set, E4). Flutter **718** (was 716): the cap messages. FakeProvider only in tests.
 - Checks run on 2026-11-27: `ruff`, `pytest` (backend and harness), `flutter analyze`, `flutter test`.
 - Manual steps for the owner: `ai/experiments/README.md` (part B: export, label, run).
 - Known gaps / next:
-  - **E3**: run `uv run python e3_assistant.py` on the next days until it prints a complete summary (about 2 more days at 80 requests a day), then `make_report_assets.py`.
+  - **E3**: run `uv run python e3_assistant.py` on the next days until it prints a complete summary (13 questions left, about 1 more day at 80 requests a day), then `make_report_assets.py`.
   - **Part B**: E1 (150+ labelled receipts, at about 2 requests per receipt also several days) and E2 (your bank rows + labels). Then the E2 thresholds go back into the backend config with a DECISIONS entry (P15 acceptance).
   - The free-tier daily limit of `gemini-3.5-flash-lite` is not known exactly; if ai.dev/rate-limit shows more than 100, raise `AI_MAX_REQUESTS_PER_DAY` (and `stop_at_requests`) to finish sooner. Billing stays off (D-016).
   - ~~The backend container's files (kept receipt photos) are not on a volume.~~ → named volume `receiptbox_receipt_files` since 2026-11-27, see the entry above.
