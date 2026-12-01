@@ -36,6 +36,25 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-01 — P15 E3 assistant complete (88/88)
+- Final run `ai/experiments/results/e3/20261201-132129` (gemini-3.5-flash-lite, free tier). The questions were asked over three days (40 on 2026-11-27, 35 on 2026-11-30, the rest on 2026-12-01), each day under the 80-request budget; earlier answers came from the committed cache. Table: `docs/report_assets/e3_assistant.md`, figure `e3_correct_by_group.png`.
+  - Tool selection **100 %** (88/88); correct answers **96.6 %** [92.0–100] (85/88); numeric correctness **96.7 %** [91.8–100] (n = 61).
+  - "No data" answers 10/10, out-of-scope questions 4/4 refused without a tool.
+  - First-answer hallucination **0 %**, unsupported numbers in final answers 0 %; all 88 turns ANSWERED (no correction, no template, no failure).
+  - Latency median 2.5 s, p95 8.3 s, max 13.3 s (n = 87 fully live turns).
+  - By group: products 12/12, installments 8/8, comparisons 10/10, relative periods 10/10, no data 8/8, out of scope 4/4, category + period 15/16, single shop 11/12, ranking 7/8.
+  - The 3 wrong answers:
+    - A02 and B02: "geçen ay" was resolved to October **2025** instead of 2026; the numbers were the tool's (decision D-024, P16).
+    - E04: the right amount (2.496,61 TL) without the shop's name (Migros), which the gold answer requires.
+- How the final answers were formed:
+  - F09 ("Kulaklığın faturası nerede?") and E05 were asked again live on 2026-12-01. F09's 2026-11-30 turn had ended in a provider error after its tool calls (templated, wrong), and failed requests are not cached. The final answers are correct: F09 now calls `find_documents`.
+  - No code changed between the three runs.
+- Reproducibility check: a full replay from the cache on 2026-12-01 gave the same numbers, but one question (E06) needed 1 live request. Known gap below.
+- No code changes in this step; the cache files of the new questions, the report assets and PROGRESS are committed.
+- Known gaps / next:
+  - **Replays are not 100 % cache-only.** The evaluation database gives every seeded purchase the same `created_at`, so `query_transactions` may list purchases of the same day in a different order. The tool output, and with it the cache key, can then change, and a few requests are sent again (E06 in the check above). Fix later (deterministic `created_at` in `e3_world.py`, or an id tie-break in the list order). Not done now: no code changes in this step.
+  - P15 part B (E1, E2) still waits for the owner's receipts and bank rows.
+
 ### 2026-11-27 — Fix before P15 part B: kept files on a Docker volume; R-001 – R-003 approved
 - Done:
   - The backend's `STORAGE_ROOT` (`/app/storage`) is now on the named volume `receiptbox_receipt_files` (`infra/docker-compose.yml`), so kept receipt photos and documents survive `up -d --build` (P-105). Checked: a file written in the container was still there after `up -d --build --force-recreate`.
@@ -75,7 +94,7 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Checks run on 2026-11-27: `ruff`, `pytest` (backend and harness), `flutter analyze`, `flutter test`.
 - Manual steps for the owner: `ai/experiments/README.md` (part B: export, label, run).
 - Known gaps / next:
-  - **E3**: run `uv run python e3_assistant.py` on the next days until it prints a complete summary (13 questions left, about 1 more day at 80 requests a day), then `make_report_assets.py`.
+  - ~~**E3**: 13 questions left.~~ → complete on 2026-12-01, see the entry above.
   - **Part B**: E1 (150+ labelled receipts, at about 2 requests per receipt also several days) and E2 (your bank rows + labels). Then the E2 thresholds go back into the backend config with a DECISIONS entry (P15 acceptance).
   - The free-tier daily limit of `gemini-3.5-flash-lite` is not known exactly; if ai.dev/rate-limit shows more than 100, raise `AI_MAX_REQUESTS_PER_DAY` (and `stop_at_requests`) to finish sooner. Billing stays off (D-016).
   - ~~The backend container's files (kept receipt photos) are not on a volume.~~ → named volume `receiptbox_receipt_files` since 2026-11-27, see the entry above.
