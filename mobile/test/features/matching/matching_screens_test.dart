@@ -633,6 +633,11 @@ void main() {
 
       expect(find.text('Fişi kontrol et'), findsOneWidget);
       expect(find.textContaining('Yarım kalan fiş'), findsOneWidget);
+      // No date was read: it has to be picked before saving.
+      await tester.tap(find.byKey(const Key('field_date')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tamam'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('review_save')));
       await tester.pumpAndSettle();
       expect(app.transactions.confirmed.single.observationId, 'obs-7');

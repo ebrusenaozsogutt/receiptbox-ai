@@ -64,7 +64,12 @@ class ReviewForm {
     required this.linesFlagged,
     required this.suggestedCategory,
     this.installmentCount,
+    this.dateMissing = false,
   });
+
+  /// The receipt's date was not read: [date] is only today's date as a placeholder and the user
+  /// must pick the real one before saving (a date is never silently invented).
+  final bool dateMissing;
 
   final String merchant;
   final DateTime date;
@@ -90,7 +95,10 @@ class ReviewForm {
   int get pendingChecks => flagged.length + (linesFlagged ? 1 : 0);
 
   bool get canSave =>
-      merchant.trim().isNotEmpty && totalMinor != null && totalMinor! > 0;
+      merchant.trim().isNotEmpty &&
+      totalMinor != null &&
+      totalMinor! > 0 &&
+      !dateMissing;
 
   ReviewForm copyWith({
     String? merchant,
@@ -104,6 +112,7 @@ class ReviewForm {
     Set<ReviewField>? flagged,
     bool? linesFlagged,
     int? Function()? installmentCount,
+    bool? dateMissing,
   }) => ReviewForm(
     merchant: merchant ?? this.merchant,
     date: date ?? this.date,
@@ -119,6 +128,7 @@ class ReviewForm {
     installmentCount: installmentCount != null
         ? installmentCount()
         : this.installmentCount,
+    dateMissing: dateMissing ?? this.dateMissing,
   );
 
   /// From what the server read. Everything that is not HIGH is flagged (spec 5.4), except an
@@ -173,6 +183,7 @@ class ReviewForm {
       installmentCount: (result.installmentCount ?? 0) > 1
           ? result.installmentCount
           : null,
+      dateMissing: result.date == null,
     );
   }
 
@@ -200,6 +211,7 @@ class ReviewForm {
     },
     linesFlagged: false,
     suggestedCategory: SpendingCategory.other,
+    dateMissing: true,
   );
 
   /// A blank form for a purchase typed in by hand: nothing is flagged, the user fills it in.

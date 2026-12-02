@@ -113,12 +113,23 @@ Future<void> _show(WidgetTester tester, Finder finder) async {
 }
 
 final _save = find.byKey(const Key('review_save'));
+
+/// The date was not read: it has to be picked before saving (the picker opens on today).
+Future<void> _pickTheDate(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('field_date')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Tamam'));
+  await tester.pumpAndSettle();
+}
+
 final _cancel = find.byKey(const Key('review_cancel'));
 
 void main() {
   group('what the screen shows', () {
     // Real-data finding 2026-12-02: 576x1024 photos made the text reader confuse digits.
-    testWidgets('a small photo gets a hint, a big one does not', (tester) async {
+    testWidgets('a small photo gets a hint, a big one does not', (
+      tester,
+    ) async {
       await _openReview(tester, captured: _captured(longEdge: 1024));
       expect(find.textContaining('Fotoğraf küçük'), findsOneWidget);
     });
@@ -153,39 +164,45 @@ void main() {
       expect(find.text('Online'), findsOneWidget);
       expect(find.text('Kalemler (2)'), findsOneWidget);
       expect(
-        tester.widget<TextField>(find.descendant(
-          of: find.byKey(const Key('field_total')),
-          matching: find.byType(TextField),
-        )).controller!.text,
+        tester
+            .widget<TextField>(
+              find.descendant(
+                of: find.byKey(const Key('field_total')),
+                matching: find.byType(TextField),
+              ),
+            )
+            .controller!
+            .text,
         '270,30',
       );
     });
 
-    testWidgets('MEDIUM and LOW fields get the KONTROL ET badge and are counted', (
-      tester,
-    ) async {
-      await _openReview(
-        tester,
-        extraction: _extraction(
-          confidence: const {
-            'merchant': 'MEDIUM',
-            'date': 'HIGH',
-            'time': 'HIGH',
-            'total': 'LOW',
-            'items': 'HIGH',
-          },
-        ),
-      );
+    testWidgets(
+      'MEDIUM and LOW fields get the KONTROL ET badge and are counted',
+      (tester) async {
+        await _openReview(
+          tester,
+          extraction: _extraction(
+            confidence: const {
+              'merchant': 'MEDIUM',
+              'date': 'HIGH',
+              'time': 'HIGH',
+              'total': 'LOW',
+              'items': 'HIGH',
+            },
+          ),
+        );
 
-      expect(
-        find.text('2 alan kontrol bekliyor. Diğerleri fişte doğrulandı.'),
-        findsOneWidget,
-      );
-      expect(find.text('KONTROL ET'), findsNWidgets(2));
-      expect(find.byKey(const Key('check_merchant')), findsNothing);
-      expect(find.byKey(const Key('check_total')), findsNothing);
-      expect(find.byKey(const Key('check_date')), findsOneWidget);
-    });
+        expect(
+          find.text('2 alan kontrol bekliyor. Diğerleri fişte doğrulandı.'),
+          findsOneWidget,
+        );
+        expect(find.text('KONTROL ET'), findsNWidgets(2));
+        expect(find.byKey(const Key('check_merchant')), findsNothing);
+        expect(find.byKey(const Key('check_total')), findsNothing);
+        expect(find.byKey(const Key('check_date')), findsOneWidget);
+      },
+    );
 
     testWidgets('editing a flagged field clears its flag', (tester) async {
       await _openReview(
@@ -201,7 +218,10 @@ void main() {
         ),
       );
 
-      await tester.enterText(find.byKey(const Key('field_merchant')), 'Migros Jet');
+      await tester.enterText(
+        find.byKey(const Key('field_merchant')),
+        'Migros Jet',
+      );
       await tester.pumpAndSettle();
 
       expect(
@@ -259,7 +279,10 @@ void main() {
       tester,
     ) async {
       final app = await _openReview(tester);
-      await tester.enterText(find.byKey(const Key('field_merchant')), 'Migros Jet');
+      await tester.enterText(
+        find.byKey(const Key('field_merchant')),
+        'Migros Jet',
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(_save);
@@ -292,28 +315,29 @@ void main() {
       expect(find.text('Bu mağaza için hep böyle olsun mu?'), findsNothing);
     });
 
-    testWidgets('a changed category asks first; "Evet" is sent with the request', (
-      tester,
-    ) async {
-      final app = await _openReview(tester);
-      await tester.tap(find.byKey(const Key('field_category')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('category_FOOD_DRINK')));
-      await tester.pumpAndSettle();
-      expect(find.text('Yeme-İçme'), findsOneWidget);
+    testWidgets(
+      'a changed category asks first; "Evet" is sent with the request',
+      (tester) async {
+        final app = await _openReview(tester);
+        await tester.tap(find.byKey(const Key('field_category')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('category_FOOD_DRINK')));
+        await tester.pumpAndSettle();
+        expect(find.text('Yeme-İçme'), findsOneWidget);
 
-      await tester.tap(_save);
-      await tester.pumpAndSettle();
-      expect(find.text('Bu mağaza için hep böyle olsun mu?'), findsOneWidget);
-      expect(app.transactions.confirmed, isEmpty); // asked BEFORE saving
+        await tester.tap(_save);
+        await tester.pumpAndSettle();
+        expect(find.text('Bu mağaza için hep böyle olsun mu?'), findsOneWidget);
+        expect(app.transactions.confirmed, isEmpty); // asked BEFORE saving
 
-      await tester.tap(find.byKey(const Key('remember_yes')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('remember_yes')));
+        await tester.pumpAndSettle();
 
-      final input = app.transactions.confirmed.single.input;
-      expect(input.category, SpendingCategory.foodDrink);
-      expect(input.rememberCategory, isTrue);
-    });
+        final input = app.transactions.confirmed.single.input;
+        expect(input.category, SpendingCategory.foodDrink);
+        expect(input.rememberCategory, isTrue);
+      },
+    );
 
     testWidgets('"Sadece bu sefer" saves without the rule', (tester) async {
       final app = await _openReview(tester);
@@ -346,21 +370,22 @@ void main() {
       expect(app.transactions.confirmed, hasLength(1));
     });
 
-    testWidgets('the button is disabled while saving and cannot be pressed twice', (
-      tester,
-    ) async {
-      final app = await _openReview(tester);
-      app.transactions.confirmGate = Completer<void>();
+    testWidgets(
+      'the button is disabled while saving and cannot be pressed twice',
+      (tester) async {
+        final app = await _openReview(tester);
+        app.transactions.confirmGate = Completer<void>();
 
-      await tester.tap(_save);
-      await tester.pump();
-      await tester.pump();
-      expect(tester.widget<FilledButton>(_save).onPressed, isNull);
+        await tester.tap(_save);
+        await tester.pump();
+        await tester.pump();
+        expect(tester.widget<FilledButton>(_save).onPressed, isNull);
 
-      app.transactions.confirmGate!.complete();
-      await tester.pumpAndSettle();
-      expect(app.transactions.confirmed, hasLength(1));
-    });
+        app.transactions.confirmGate!.complete();
+        await tester.pumpAndSettle();
+        expect(app.transactions.confirmed, hasLength(1));
+      },
+    );
 
     testWidgets('a total of zero cannot be saved', (tester) async {
       await _openReview(tester);
@@ -441,9 +466,17 @@ void main() {
         // The form is empty: saving is not possible until merchant and total are filled in.
         expect(tester.widget<FilledButton>(_save).onPressed, isNull);
 
-        await tester.enterText(find.byKey(const Key('field_merchant')), 'Kırtasiye');
+        await tester.enterText(
+          find.byKey(const Key('field_merchant')),
+          'Kırtasiye',
+        );
         await tester.enterText(find.byKey(const Key('field_total')), '45,50');
         await tester.pumpAndSettle();
+        // Still not saveable: the date is not read, so it has to be picked first.
+        expect(find.text('Fişte okunamadı: seç'), findsOneWidget);
+        expect(tester.widget<FilledButton>(_save).onPressed, isNull);
+        await _pickTheDate(tester);
+        expect(find.text('Fişte okunamadı: seç'), findsNothing);
         await tester.tap(_save);
         await tester.pumpAndSettle();
 
@@ -464,10 +497,14 @@ void main() {
         extractionError: const AiConsentOffException(),
       );
 
-      expect(find.textContaining('Yapay zekâ ile okuma kapalı'), findsOneWidget);
+      expect(
+        find.textContaining('Yapay zekâ ile okuma kapalı'),
+        findsOneWidget,
+      );
       await tester.enterText(find.byKey(const Key('field_merchant')), 'Bakkal');
       await tester.enterText(find.byKey(const Key('field_total')), '12');
       await tester.pumpAndSettle();
+      await _pickTheDate(tester);
       await tester.tap(_save);
       await tester.pumpAndSettle();
 

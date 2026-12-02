@@ -200,6 +200,7 @@ class ReviewController extends _$ReviewController {
   void setDate(DateTime value) => _edit(
     (f) => f.copyWith(
       date: DateTime(value.year, value.month, value.day),
+      dateMissing: false,
       flagged: _without(f, ReviewField.date),
     ),
   );

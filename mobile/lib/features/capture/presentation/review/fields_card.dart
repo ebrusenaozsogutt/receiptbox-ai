@@ -105,8 +105,14 @@ class FieldsCard extends StatelessWidget {
                   onTap: () => _pickDate(context),
                   child: Text(
                     key: const Key('field_date'),
-                    formatDateTr(form.date),
-                    style: AppTextStyles.body,
+                    form.dateMissing
+                        ? 'Fişte okunamadı: seç'
+                        : formatDateTr(form.date),
+                    style: form.dateMissing
+                        ? AppTextStyles.body.copyWith(
+                            color: AppColors.textSubtle,
+                          )
+                        : AppTextStyles.body,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

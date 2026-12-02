@@ -333,6 +333,9 @@ void main() {
       'saving confirms the same observation (no second one is made)',
       () async {
         controller().resume(interrupted());
+        // The date was not read: saving waits until the user has picked it.
+        expect(container.read(reviewControllerProvider).form!.canSave, isFalse);
+        controller().setDate(DateTime(2026, 9, 4));
 
         final outcome = await controller().save(rememberCategory: false);
 
@@ -392,6 +395,7 @@ void main() {
       expect(state.notice, isNotNull);
       controller().setMerchant('Bakkal');
       controller().setTotal(1250);
+    controller().setDate(DateTime(2026, 11, 14));
       await controller().save(rememberCategory: false);
 
       expect(transactions.confirmed, isEmpty);
