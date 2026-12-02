@@ -69,6 +69,8 @@ class ExtractionOutcome:
     confidence: dict[str, Confidence]
     suggestions: Suggestions
     ai_used: bool = True
+    # The purchase this receipt may be a second copy of (same fingerprint, already confirmed).
+    duplicate_of_transaction_id: uuid.UUID | None = None
 
 
 def business_today() -> date:
@@ -144,7 +146,7 @@ class ExtractionService:
             [item.name_raw for item in result.items],
             allow_ai=True,
         )
-        observation_id = await self._store(
+        observation_id, duplicate_of = await self._store(
             user_id,
             source=ObservationSource.RECEIPT,
             extraction=result.extraction,
@@ -163,6 +165,7 @@ class ExtractionService:
             extraction=result.extraction,
             confidence=result.confidence,
             suggestions=suggestions,
+            duplicate_of_transaction_id=duplicate_of,
         )
 
     # ---- GİB e-invoice QR ---------------------------------------------------------------------
@@ -217,7 +220,7 @@ class ExtractionService:
             seller_id=qr.seller_id,
             allow_ai=allow_ai,
         )
-        observation_id = await self._store(
+        observation_id, duplicate_of = await self._store(
             user_id,
             source=ObservationSource.EINVOICE_QR,
             extraction=extraction,
@@ -238,6 +241,7 @@ class ExtractionService:
             confidence=confidence,
             suggestions=suggestions,
             ai_used=llm is not None,
+            duplicate_of_transaction_id=duplicate_of,
         )
 
     @staticmethod
@@ -357,7 +361,8 @@ class ExtractionService:
         llm_output: RawReceiptExtraction | None,
         ai_used: bool,
         qr: GibQr | None = None,
-    ) -> uuid.UUID:
+    ) -> tuple[uuid.UUID, uuid.UUID | None]:
+        """The new observation's id and the purchase it may duplicate (if any)."""
         meta: dict[str, Any] = {"ai_used": ai_used}
         if ai_used:
             meta.update(
@@ -377,6 +382,23 @@ class ExtractionService:
             saved["qr"] = qr.clean_fields  # whitelisted invoice fields only
 
         fingerprint_name = suggestions.merchant.canonical_name or extraction.merchant_raw
+        fingerprint = compute_fingerprint(
+            source=source.value,
+            merchant_raw=fingerprint_name,
+            amount_minor=total_minor,
+            obs_date=extraction.date,
+            obs_time=extraction.time.isoformat() if extraction.time else None,
+            external_id=qr.ettn if qr else None,
+        )
+        # The same receipt captured again (spec 7.2): an older copy that is still waiting for
+        # review is replaced by this one (so a half-finished review never piles up), and a copy
+        # that is already a purchase is only reported so the review screen can warn.
+        duplicate_of: uuid.UUID | None = None
+        for earlier in await self._observations.with_fingerprint(user_id, source, fingerprint):
+            if earlier.status == ObservationStatus.PENDING_REVIEW:
+                earlier.status = ObservationStatus.REJECTED
+            elif duplicate_of is None:
+                duplicate_of = earlier.transaction_id
         observation = await self._observations.add(
             user_id,
             source=source,
@@ -388,14 +410,7 @@ class ExtractionService:
             obs_time=extraction.time,
             installment_count=extraction.installment_count,
             external_id=qr.ettn if qr else None,
-            fingerprint=compute_fingerprint(
-                source=source.value,
-                merchant_raw=fingerprint_name,
-                amount_minor=total_minor,
-                obs_date=extraction.date,
-                obs_time=extraction.time.isoformat() if extraction.time else None,
-                external_id=qr.ettn if qr else None,
-            ),
+            fingerprint=fingerprint,
             masked_text=masked_text,
             extraction_json=saved,
             field_confidence_json={name: level.value for name, level in confidence.items()},
@@ -410,7 +425,7 @@ class ExtractionService:
                 unit_price_minor=item.unit_price_minor,
                 total_price_minor=item.total_price_minor,
             )
-        return observation.id
+        return observation.id, duplicate_of
 
 
 def _rate_qr_items(

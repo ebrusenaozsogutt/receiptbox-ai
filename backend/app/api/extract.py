@@ -50,6 +50,7 @@ async def extract_receipt(
         extraction=outcome.extraction,
         confidence=outcome.confidence,
         suggestions=outcome.suggestions,
+        duplicate_of_transaction_id=outcome.duplicate_of_transaction_id,
     )
 
 
@@ -88,6 +89,7 @@ async def extract_einvoice_qr(
         confidence=outcome.confidence,
         suggestions=outcome.suggestions,
         ai_used=outcome.ai_used,
+        duplicate_of_transaction_id=outcome.duplicate_of_transaction_id,
     )
 
 

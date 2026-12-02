@@ -57,6 +57,9 @@ class ExtractReceiptResponse(BaseModel):
     extraction: ReceiptExtraction
     confidence: dict[str, Confidence]
     suggestions: Suggestions
+    # Set when a receipt with the same merchant, total, date and time is already a purchase: the
+    # review screen warns (it does not block, two different receipts can look the same).
+    duplicate_of_transaction_id: uuid.UUID | None = None
 
 
 class ExtractEinvoiceResponse(ExtractReceiptResponse):

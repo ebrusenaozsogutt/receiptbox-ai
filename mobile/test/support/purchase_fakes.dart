@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:receiptbox/core/networking/api_error.dart';
 import 'package:receiptbox/features/capture/domain/bank_models.dart';
+import 'package:receiptbox/features/capture/domain/pending_receipt.dart';
 import 'package:receiptbox/features/installments/domain/installment_models.dart';
 import 'package:receiptbox/features/matching/domain/match_models.dart';
 import 'package:receiptbox/features/transactions/data/transactions_api.dart';
@@ -203,6 +204,14 @@ class FakeTransactionsApi implements TransactionsApi {
     return Saved(detail);
   }
 
+  /// What `GET /observations?status=PENDING_REVIEW` answers (an interrupted review).
+  List<PendingReceipt> pendingReceiptList = [];
+
+  @override
+  Future<List<PendingReceipt>> pendingReceipts() async => [
+    ...pendingReceiptList,
+  ];
+
   final batches = <({List<String> ids, Map<String, BankRowEdit> edits})>[];
   BatchResult batchResult = const BatchResult(created: 0, skipped: {});
   Completer<void>? batchGate;
@@ -336,7 +345,14 @@ class FakeTransactionsApi implements TransactionsApi {
 /// The documents endpoints in memory.
 class FakeDocumentsApi implements DocumentsApi {
   final uploads =
-      <({String mimeType, String type, String? transactionId, String? productId})>[];
+      <
+        ({
+          String mimeType,
+          String type,
+          String? transactionId,
+          String? productId,
+        })
+      >[];
 
   /// How many of the next uploads fail before one works.
   int failUploads = 0;

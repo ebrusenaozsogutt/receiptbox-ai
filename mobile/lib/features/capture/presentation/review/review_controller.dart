@@ -13,7 +13,9 @@ import '../../../transactions/domain/spending_category.dart';
 import '../../../matching/domain/match_models.dart';
 import '../../data/capture_providers.dart';
 import '../../data/extraction_api.dart';
+import '../../data/pending_receipts_provider.dart';
 import '../../domain/capture_payload.dart';
+import '../../domain/pending_receipt.dart';
 import '../../domain/review_form.dart';
 
 part 'review_controller.g.dart';
@@ -29,9 +31,17 @@ class ReviewState {
     this.payload,
     this.retainedImage,
     this.result,
+    this.resumed = false,
+    this.possibleDuplicate = false,
   });
 
   final ReviewPhase phase;
+
+  /// The review was rebuilt from the server after an interruption: there is no photo any more.
+  final bool resumed;
+
+  /// A receipt with the same merchant, total, date and time is already saved.
+  final bool possibleDuplicate;
   final ReviewForm? form;
 
   /// The pending observation on the server. Null when nothing could be read: the purchase is
@@ -57,6 +67,8 @@ class ReviewState {
     payload: payload,
     retainedImage: retainedImage,
     result: result,
+    resumed: resumed,
+    possibleDuplicate: possibleDuplicate,
   );
 }
 
@@ -107,7 +119,9 @@ class ReviewController extends _$ReviewController {
         payload: payload,
         retainedImage: result.retainedImage,
         result: result,
+        possibleDuplicate: extraction.duplicateOfTransactionId != null,
       );
+      ref.invalidate(pendingReceiptsProvider);
     } on AiConsentOffException {
       _manual(
         payload,
@@ -117,6 +131,29 @@ class ReviewController extends _$ReviewController {
     } on ApiError catch (error) {
       _manual(payload, result, _noticeFor(error));
     }
+  }
+
+  /// Open an interrupted review again from what the server kept (the app was closed or killed
+  /// before "Kaydet"). The photo is gone with the old session, so none is kept this time.
+  void resume(PendingReceipt receipt) {
+    final extraction = receipt.toExtraction();
+    final payload = CapturePayload(
+      kind: CaptureKind.receipt,
+      maskedText: '', // the text stays on the server; nothing is sent again
+      captureDate:
+          DateTime.tryParse(receipt.raw['created_at'] as String? ?? '')
+              ?.toLocal() ??
+          DateTime.now(),
+      source: CaptureSource.gallery,
+      qrPayload: receipt.usedQr ? const {} : null,
+    );
+    state = ReviewState(
+      phase: ReviewPhase.editing,
+      form: ReviewForm.fromExtraction(extraction, payload),
+      observationId: extraction.observationId,
+      payload: payload,
+      resumed: true,
+    );
   }
 
   void _manual(CapturePayload payload, CaptureResult result, String notice) {
@@ -242,6 +279,7 @@ class ReviewController extends _$ReviewController {
           if (ref.mounted) state = state.copyWith(phase: ReviewPhase.editing);
           return SaveOutcome(suggestions: suggestions, imageUploaded: null);
         case Saved(:final detail):
+          if (ref.mounted) ref.invalidate(pendingReceiptsProvider);
           return SaveOutcome(
             detail: detail,
             imageUploaded: await attachImageAfterAnswer(detail),
@@ -299,5 +337,6 @@ class ReviewController extends _$ReviewController {
       }
     }
     await deleteQuietly(image);
+    if (ref.mounted) ref.invalidate(pendingReceiptsProvider);
   }
 }

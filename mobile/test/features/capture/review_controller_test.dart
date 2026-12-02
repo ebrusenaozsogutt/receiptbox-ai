@@ -7,6 +7,8 @@ import 'package:receiptbox/core/storage/settings_store.dart';
 import 'package:receiptbox/features/capture/data/capture_providers.dart';
 import 'package:receiptbox/features/capture/domain/capture_payload.dart';
 import 'package:receiptbox/features/capture/domain/extraction_result.dart';
+import 'package:receiptbox/features/capture/domain/pending_receipt.dart';
+import 'package:receiptbox/features/capture/domain/review_form.dart';
 import 'package:receiptbox/features/capture/presentation/review/review_controller.dart';
 import 'package:receiptbox/features/matching/domain/match_models.dart';
 import 'package:receiptbox/features/transactions/data/transactions_api.dart';
@@ -104,19 +106,22 @@ void main() {
   ReviewController controller() =>
       container.read(reviewControllerProvider.notifier);
 
-  test('saving uploads the kept photo, then deletes the temporary copy', () async {
-    final image = await kept('keep_1.jpg');
-    await controller().start(captured(image: image));
+  test(
+    'saving uploads the kept photo, then deletes the temporary copy',
+    () async {
+      final image = await kept('keep_1.jpg');
+      await controller().start(captured(image: image));
 
-    final outcome = await controller().save(rememberCategory: false);
+      final outcome = await controller().save(rememberCategory: false);
 
-    expect(outcome.imageUploaded, isTrue);
-    final upload = documents.uploads.single;
-    expect(upload.transactionId, outcome.detail!.purchase.id);
-    expect(upload.mimeType, 'image/jpeg');
-    expect(upload.type, 'RECEIPT_IMAGE');
-    expect(image.existsSync(), isFalse);
-  });
+      expect(outcome.imageUploaded, isTrue);
+      final upload = documents.uploads.single;
+      expect(upload.transactionId, outcome.detail!.purchase.id);
+      expect(upload.mimeType, 'image/jpeg');
+      expect(upload.type, 'RECEIPT_IMAGE');
+      expect(image.existsSync(), isFalse);
+    },
+  );
 
   test('a PDF is uploaded as an invoice', () async {
     final pdf = await kept('keep_2.pdf');
@@ -149,37 +154,46 @@ void main() {
     expect(outcome.imageUploaded, isFalse);
     expect(transactions.confirmed, hasLength(1));
     expect(documents.uploads, isEmpty);
-    expect(image.existsSync(), isFalse); // the temporary copy never stays behind
+    expect(
+      image.existsSync(),
+      isFalse,
+    ); // the temporary copy never stays behind
   });
 
-  test('a question keeps the image: nothing is created or uploaded yet', () async {
-    final image = await kept('keep_6.jpg');
-    transactions.nextSave = NeedsAnswer([_suggestion()]);
-    await controller().start(captured(image: image));
+  test(
+    'a question keeps the image: nothing is created or uploaded yet',
+    () async {
+      final image = await kept('keep_6.jpg');
+      transactions.nextSave = NeedsAnswer([_suggestion()]);
+      await controller().start(captured(image: image));
 
-    final outcome = await controller().save(rememberCategory: false);
+      final outcome = await controller().save(rememberCategory: false);
 
-    expect(outcome.needsAnswer, isTrue);
-    expect(outcome.detail, isNull);
-    expect(outcome.suggestions.single.id, 'd-1');
-    expect(outcome.imageUploaded, isNull);
-    expect(documents.uploads, isEmpty);
-    expect(image.existsSync(), isTrue); // it waits for the answer
-  });
+      expect(outcome.needsAnswer, isTrue);
+      expect(outcome.detail, isNull);
+      expect(outcome.suggestions.single.id, 'd-1');
+      expect(outcome.imageUploaded, isNull);
+      expect(documents.uploads, isEmpty);
+      expect(image.existsSync(), isTrue); // it waits for the answer
+    },
+  );
 
-  test('after the answer the image goes to the purchase that exists now', () async {
-    final image = await kept('keep_7.jpg');
-    transactions.nextSave = NeedsAnswer([_suggestion()]);
-    await controller().start(captured(image: image));
-    await controller().save(rememberCategory: false);
-    final answered = transactions.add(id: 'tx-77');
+  test(
+    'after the answer the image goes to the purchase that exists now',
+    () async {
+      final image = await kept('keep_7.jpg');
+      transactions.nextSave = NeedsAnswer([_suggestion()]);
+      await controller().start(captured(image: image));
+      await controller().save(rememberCategory: false);
+      final answered = transactions.add(id: 'tx-77');
 
-    final uploaded = await controller().attachImageAfterAnswer(answered);
+      final uploaded = await controller().attachImageAfterAnswer(answered);
 
-    expect(uploaded, isTrue);
-    expect(documents.uploads.single.transactionId, 'tx-77');
-    expect(image.existsSync(), isFalse);
-  });
+      expect(uploaded, isTrue);
+      expect(documents.uploads.single.transactionId, 'tx-77');
+      expect(image.existsSync(), isFalse);
+    },
+  );
 
   test('a question left unanswered deletes the kept image', () async {
     final image = await kept('keep_8.jpg');
@@ -251,15 +265,18 @@ void main() {
     expect(image.existsSync(), isFalse);
   });
 
-  test('discard still deletes the image when the server cannot be reached', () async {
-    final image = await kept('keep_7.jpg');
-    await controller().start(captured(image: image));
-    transactions.rejectError = fakeApiError('NETWORK_UNREACHABLE');
+  test(
+    'discard still deletes the image when the server cannot be reached',
+    () async {
+      final image = await kept('keep_7.jpg');
+      await controller().start(captured(image: image));
+      transactions.rejectError = fakeApiError('NETWORK_UNREACHABLE');
 
-    await controller().discard();
+      await controller().discard();
 
-    expect(image.existsSync(), isFalse);
-  });
+      expect(image.existsSync(), isFalse);
+    },
+  );
 
   test('a changed category is noticed, an unchanged one is not', () async {
     await controller().start(captured());
@@ -270,19 +287,119 @@ void main() {
     expect(controller().categoryWasChanged, isFalse);
   });
 
-  test('the form of a failed reading is manual and saved without an observation', () async {
-    extraction.error = fakeApiError('EXTRACTION_FAILED');
-    await controller().start(captured());
+  // Real-data finding 2026-12-02: the app was killed during a review and nothing could bring the
+  // receipt back. The server keeps it as a pending observation; the review is rebuilt from it.
+  group('an interrupted review', () {
+    PendingReceipt interrupted() => PendingReceipt.fromJson({
+      'id': 'obs-7',
+      'source': 'RECEIPT',
+      'status': 'PENDING_REVIEW',
+      'merchant_raw': 'BOYNER BUYUK MAGAZACILIK',
+      'amount_minor': 631088,
+      'created_at': '2026-12-01T08:29:00Z',
+      'extraction': {
+        'merchant_raw': 'BOYNER BUYUK MAGAZACILIK',
+        'date': null,
+        'time': null,
+        'total': '6310.88',
+        'items': [
+          {'name_raw': 'PANTOLON', 'total_price': '1200.00'},
+        ],
+      },
+      'suggestions': {
+        'merchant': {'match': 'NEW', 'canonical_name': 'Boyner'},
+        'category': {'key': 'CLOTHING', 'source': 'LLM'},
+      },
+      'confidence': {'merchant': 'HIGH', 'date': 'LOW', 'total': 'HIGH'},
+      'items': <dynamic>[],
+    });
 
-    final state = container.read(reviewControllerProvider);
-    expect(state.isManual, isTrue);
-    expect(state.notice, isNotNull);
-    controller().setMerchant('Bakkal');
-    controller().setTotal(1250);
-    await controller().save(rememberCategory: false);
+    test('it opens again from what the server kept, without a photo', () {
+      controller().resume(interrupted());
 
-    expect(transactions.confirmed, isEmpty);
-    expect(transactions.created.single.totalMinor, 1250);
-    expect(controller().categoryWasChanged, isFalse); // no rule for a manual entry
+      final state = container.read(reviewControllerProvider);
+      expect(state.phase, ReviewPhase.editing);
+      expect(state.resumed, isTrue);
+      expect(state.observationId, 'obs-7');
+      expect(state.retainedImage, isNull);
+      final form = state.form!;
+      expect(form.totalMinor, 631088);
+      expect(form.merchant, 'BOYNER BUYUK MAGAZACILIK');
+      expect(form.lines.single.name, 'PANTOLON');
+      expect(form.flagged, contains(ReviewField.date)); // the date was not read
+    });
+
+    test(
+      'saving confirms the same observation (no second one is made)',
+      () async {
+        controller().resume(interrupted());
+
+        final outcome = await controller().save(rememberCategory: false);
+
+        expect(transactions.confirmed.single.observationId, 'obs-7');
+        expect(transactions.created, isEmpty);
+        expect(outcome.imageUploaded, isNull); // nothing to upload
+        expect(documents.uploads, isEmpty);
+      },
+    );
+
+    test('dropping it rejects the observation on the server', () async {
+      controller().resume(interrupted());
+
+      await controller().discard();
+
+      expect(transactions.rejected, ['obs-7']);
+    });
   });
+
+  test(
+    'a receipt that is already a purchase is flagged as a possible duplicate',
+    () async {
+      extraction.result = const ExtractionResult(
+        observationId: 'obs-2',
+        merchant: 'MIGROS',
+        date: '2026-11-14',
+        total: '270.30',
+        itemCount: 0,
+        confidence: {'merchant': 'HIGH', 'date': 'HIGH', 'total': 'HIGH'},
+        merchantMatch: 'GLOBAL_ALIAS',
+        merchantName: 'Migros',
+        categoryKey: 'GROCERY',
+        categorySource: 'MERCHANT_DEFAULT',
+        aiUsed: true,
+        usedQr: false,
+        totalMinor: 27030,
+        duplicateOfTransactionId: 'tx-1',
+      );
+
+      await controller().start(captured());
+
+      expect(
+        container.read(reviewControllerProvider).possibleDuplicate,
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'the form of a failed reading is manual and saved without an observation',
+    () async {
+      extraction.error = fakeApiError('EXTRACTION_FAILED');
+      await controller().start(captured());
+
+      final state = container.read(reviewControllerProvider);
+      expect(state.isManual, isTrue);
+      expect(state.notice, isNotNull);
+      controller().setMerchant('Bakkal');
+      controller().setTotal(1250);
+      await controller().save(rememberCategory: false);
+
+      expect(transactions.confirmed, isEmpty);
+      expect(transactions.created.single.totalMinor, 1250);
+      expect(
+        controller().categoryWasChanged,
+        isFalse,
+      ); // no rule for a manual entry
+    },
+  );
 }

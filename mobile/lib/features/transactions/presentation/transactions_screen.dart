@@ -14,6 +14,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../../core/widgets/screen_header.dart';
+import '../../capture/presentation/pending_receipts_banner.dart';
 import '../../capture/presentation/review/review_widgets.dart';
 import '../../installments/presentation/installment_widgets.dart';
 import '../../matching/presentation/pending_matches_banner.dart';
@@ -119,6 +120,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             ],
           ),
           const PendingMatchesBanner(),
+          const PendingReceiptsBanner(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
             child: TextField(

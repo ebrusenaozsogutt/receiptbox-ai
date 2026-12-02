@@ -82,6 +82,25 @@ class ObservationRepository(UserScopedRepository[Observation]):
         for position, item in enumerate(items):
             await self.add_receipt_item(user_id, observation_id, position=position, **item)
 
+    async def with_fingerprint(
+        self, user_id: uuid.UUID, source: ObservationSource, fingerprint: str
+    ) -> list[Observation]:
+        """The user's pending or confirmed observations of this source with this fingerprint,
+        newest first (a receipt captured again, spec 7.2)."""
+        statement = (
+            select(Observation)
+            .where(
+                Observation.user_id == user_id,
+                Observation.source == source,
+                Observation.fingerprint == fingerprint,
+                Observation.status.in_(
+                    [ObservationStatus.PENDING_REVIEW, ObservationStatus.CONFIRMED]
+                ),
+            )
+            .order_by(Observation.created_at.desc(), Observation.id)
+        )
+        return list((await self._session.execute(statement)).scalars().all())
+
     async def active_by_fingerprints(
         self, user_id: uuid.UUID, source: ObservationSource, fingerprints: list[str]
     ) -> dict[str, uuid.UUID]:

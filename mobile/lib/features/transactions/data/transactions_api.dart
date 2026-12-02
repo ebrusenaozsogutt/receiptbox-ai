@@ -8,6 +8,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/networking/api_error.dart';
 import '../../../core/networking/dio_provider.dart';
 import '../../capture/domain/bank_models.dart';
+import '../../capture/domain/pending_receipt.dart';
 import '../../installments/domain/installment_models.dart';
 import '../../matching/domain/match_models.dart';
 import '../domain/purchase_models.dart';
@@ -37,6 +38,9 @@ abstract interface class TransactionsApi {
   /// or a question first ([NeedsAnswer]).
   Future<SaveResult> confirm(String observationId, PurchaseInput input);
   Future<void> reject(String observationId);
+
+  /// Receipts the server read that the user neither saved nor dropped (an interrupted review).
+  Future<List<PendingReceipt>> pendingReceipts();
 
   /// Save the selected bank rows as purchases (P08). [edits] holds what the user changed.
   Future<BatchResult> confirmBatch(
@@ -187,6 +191,19 @@ class DioTransactionsApi implements TransactionsApi {
   @override
   Future<void> reject(String observationId) =>
       _guard(() => _dio.post<void>('/observations/$observationId/reject'));
+
+  @override
+  Future<List<PendingReceipt>> pendingReceipts() => _guard(() async {
+    final response = await _dio.get<List<dynamic>>(
+      '/observations',
+      queryParameters: {'status': 'PENDING_REVIEW', 'limit': 50},
+    );
+    return [
+      for (final row in response.data!)
+        if (PendingReceipt.isResumable(row as Map<String, dynamic>))
+          PendingReceipt.fromJson(row),
+    ];
+  });
 
   @override
   Future<BatchResult> confirmBatch(

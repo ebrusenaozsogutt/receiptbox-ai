@@ -15,6 +15,7 @@ import 'features/auth/presentation/login_screen.dart';
 import 'features/auth/presentation/register_screen.dart';
 import 'features/auth/presentation/splash_screen.dart';
 import 'features/capture/data/capture_providers.dart';
+import 'features/capture/domain/pending_receipt.dart';
 import 'features/capture/presentation/bank/bank_import_screen.dart';
 import 'features/capture/presentation/camera_screen.dart';
 import 'features/capture/presentation/capture_result_screen.dart';
@@ -174,7 +175,8 @@ GoRouter router(Ref ref) {
       GoRoute(
         path: '/capture/review',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const ReviewScreen(),
+        builder: (context, state) =>
+            ReviewScreen(resume: state.extra as PendingReceipt?),
       ),
       GoRoute(
         path: '/capture/bank-import',

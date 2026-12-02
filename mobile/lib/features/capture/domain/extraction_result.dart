@@ -20,9 +20,14 @@ class ExtractionResult {
     this.totalMinor,
     this.lines = const [],
     this.installmentCount,
+    this.duplicateOfTransactionId,
   });
 
   final String observationId;
+
+  /// The purchase this receipt may be a second copy of (same merchant, total, date and time):
+  /// the review screen warns, it does not block.
+  final String? duplicateOfTransactionId;
   final String? merchant; // as read from the receipt
   final String? date; // yyyy-mm-dd
   final String? total; // "2499.00"
@@ -88,6 +93,7 @@ class ExtractionResult {
           ),
       ],
       installmentCount: extraction['installment_count'] as int?,
+      duplicateOfTransactionId: json['duplicate_of_transaction_id'] as String?,
     );
   }
 

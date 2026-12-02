@@ -6,6 +6,7 @@ import 'package:receiptbox/core/privacy/pii_masker.dart';
 import 'package:receiptbox/features/capture/domain/bank_models.dart';
 import 'package:receiptbox/features/capture/domain/capture_payload.dart';
 import 'package:receiptbox/features/capture/domain/extraction_result.dart';
+import 'package:receiptbox/features/capture/domain/pending_receipt.dart';
 import 'package:receiptbox/features/matching/domain/match_models.dart';
 import 'package:receiptbox/features/transactions/domain/purchase_models.dart';
 import 'package:receiptbox/features/transactions/domain/spending_category.dart';
@@ -175,6 +176,28 @@ ExtractionResult _extraction() => const ExtractionResult(
   totalMinor: 27030,
   lines: [ExtractedLine(name: 'SUT 1L', totalMinor: 27030)],
 );
+
+PendingReceipt _interrupted() => PendingReceipt.fromJson({
+  'id': 'obs-7',
+  'source': 'RECEIPT',
+  'status': 'PENDING_REVIEW',
+  'merchant_raw': 'BOYNER BUYUK MAGAZACILIK',
+  'amount_minor': 631088,
+  'created_at': '2026-12-01T08:29:00Z',
+  'extraction': {
+    'merchant_raw': 'BOYNER BUYUK MAGAZACILIK',
+    'date': null,
+    'time': null,
+    'total': '6310.88',
+    'items': <dynamic>[],
+  },
+  'suggestions': {
+    'merchant': {'match': 'NEW', 'canonical_name': 'Boyner'},
+    'category': {'key': 'CLOTHING', 'source': 'LLM'},
+  },
+  'confidence': {'merchant': 'HIGH', 'date': 'LOW', 'total': 'HIGH'},
+  'items': <dynamic>[],
+});
 
 Future<TestApp> _openReview(WidgetTester tester) async {
   final app = await _signedIn(tester);
@@ -592,6 +615,45 @@ void main() {
     testWidgets('no banner when nothing waits', (tester) async {
       await _openList(tester, seed: (app) => app.transactions.add());
       expect(find.byKey(const Key('pending_matches_banner')), findsNothing);
+      expect(find.byKey(const Key('pending_receipts_banner')), findsNothing);
+    });
+
+    // Real-data finding 2026-12-02: a review the app lost (killed, closed) can be continued.
+    testWidgets('an interrupted receipt shows a banner that reopens its review', (
+      tester,
+    ) async {
+      final app = await _openList(
+        tester,
+        seed: (app) => app.transactions.pendingReceiptList = [_interrupted()],
+      );
+
+      expect(find.text('Tamamlanmamış fiş: Boyner · 6.310,88 TL'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('pending_receipts_banner')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Fişi kontrol et'), findsOneWidget);
+      expect(find.textContaining('Yarım kalan fiş'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('review_save')));
+      await tester.pumpAndSettle();
+      expect(app.transactions.confirmed.single.observationId, 'obs-7');
+    });
+
+    testWidgets('a receipt that already waits for a match answer is not listed twice', (
+      tester,
+    ) async {
+      await _openList(
+        tester,
+        seed: (app) {
+          app.transactions.add(id: 'tx-9', merchant: 'Migros');
+          app.transactions.pendingReceiptList = [_interrupted()];
+          app.transactions.pending = [
+            _suggestion(id: 'd-1', observation: 'obs-7'),
+          ];
+        },
+      );
+
+      expect(find.byKey(const Key('pending_matches_banner')), findsOneWidget);
+      expect(find.byKey(const Key('pending_receipts_banner')), findsNothing);
     });
 
     testWidgets('two waiting records are counted as two questions', (

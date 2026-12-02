@@ -19,6 +19,7 @@ import '../../../products/presentation/product_suggestion_sheet.dart';
 import '../../../matching/presentation/merge_feedback.dart';
 import '../../../transactions/data/transactions_providers.dart';
 import '../../data/capture_providers.dart';
+import '../../domain/pending_receipt.dart';
 import 'fields_card.dart';
 import 'review_controller.dart';
 import 'review_widgets.dart';
@@ -26,7 +27,11 @@ import 'review_widgets.dart';
 /// "Fişi kontrol et" (Figma "02 · Fiş Kontrol"): the receipt was read on the phone and by the
 /// server; the user looks at it, corrects what is wrong and saves it as a purchase.
 class ReviewScreen extends ConsumerStatefulWidget {
-  const ReviewScreen({super.key});
+  const ReviewScreen({super.key, this.resume});
+
+  /// An interrupted review to open again (the "Tamamlanmamış fiş" banner), instead of a fresh
+  /// capture.
+  final PendingReceipt? resume;
 
   @override
   ConsumerState<ReviewScreen> createState() => _ReviewScreenState();
@@ -41,6 +46,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final flow = ref.watch(captureFlowProvider);
     final review = ref.watch(reviewControllerProvider);
 
+    final resume = widget.resume;
+    if (!_started && resume != null) {
+      _started = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(reviewControllerProvider.notifier).resume(resume);
+      });
+    }
     // The capture finished: this screen takes over the outcome (and the kept image).
     if (!_started && flow is CaptureDone) {
       _started = true;
@@ -55,23 +67,25 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
     final Widget body;
     if (review.phase == ReviewPhase.idle) {
-      body = switch (flow) {
-        CaptureFailed(:final message, :final retryRoute) => EmptyState(
-          icon: Icons.error_outline,
-          title: 'Okunamadı',
-          message: message,
-          actionLabel: 'Tekrar dene',
-          onAction: () => retryRoute == '/home'
-              ? context.go(retryRoute)
-              : context.pushReplacement(retryRoute),
-        ),
-        CaptureIdle() => const EmptyState(
-          icon: Icons.receipt_long_outlined,
-          title: 'Gösterilecek bir şey yok',
-          message: 'Önce bir fiş veya fatura ekle.',
-        ),
-        _ => const _Working(message: 'Yazı telefonunda okunuyor…'),
-      };
+      body = widget.resume != null
+          ? const _Working(message: 'Fiş açılıyor…')
+          : switch (flow) {
+              CaptureFailed(:final message, :final retryRoute) => EmptyState(
+                icon: Icons.error_outline,
+                title: 'Okunamadı',
+                message: message,
+                actionLabel: 'Tekrar dene',
+                onAction: () => retryRoute == '/home'
+                    ? context.go(retryRoute)
+                    : context.pushReplacement(retryRoute),
+              ),
+              CaptureIdle() => const EmptyState(
+                icon: Icons.receipt_long_outlined,
+                title: 'Gösterilecek bir şey yok',
+                message: 'Önce bir fiş veya fatura ekle.',
+              ),
+              _ => const _Working(message: 'Yazı telefonunda okunuyor…'),
+            };
       return _frame(context, body, review, interactive: false);
     }
     if (review.phase == ReviewPhase.extracting) {
@@ -150,6 +164,21 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         ),
         const SizedBox(height: AppSpacing.m),
         ReviewBanner(pending: form.pendingChecks, notice: review.notice),
+        if (review.possibleDuplicate) ...[
+          const SizedBox(height: AppSpacing.s),
+          const MessageBanner(
+            'Bu fiş daha önce kaydedilmiş olabilir. Aynı fişse "Vazgeç"e dokun; '
+            'farklı bir alışverişse kaydedebilirsin.',
+            kind: MessageBannerKind.info,
+          ),
+        ],
+        if (review.resumed) ...[
+          const SizedBox(height: AppSpacing.s),
+          const MessageBanner(
+            'Yarım kalan fiş. Fotoğraf saklanmadığı için bu fişin görseli kaydedilmeyecek.',
+            kind: MessageBannerKind.info,
+          ),
+        ],
         if (_problem != null) ...[
           const SizedBox(height: AppSpacing.m),
           MessageBanner(_problem!),
@@ -203,7 +232,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Kaydetmeden çıkılsın mı?'),
-        content: const Text('Bu fiş kaydedilmeyecek ve eklediğin bilgiler silinecek.'),
+        content: const Text(
+          'Bu fiş kaydedilmeyecek ve eklediğin bilgiler silinecek.',
+        ),
         actions: [
           TextButton(
             key: const Key('leave_stay'),
@@ -250,7 +281,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           ],
         ),
       );
-      if (answer == null || !mounted) return; // dialog dismissed: nothing is saved
+      if (answer == null || !mounted) return; // dialog dismissed: nothing saved
       remember = answer;
     }
 
