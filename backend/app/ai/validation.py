@@ -254,14 +254,20 @@ def _parse_items(raw: RawReceiptExtraction, issues: list[str]) -> tuple[list[Par
     (the database holds no negative amounts) but they count in the sum check."""
     items: list[ParsedItem] = []
     discount_minor = 0
+    discount_names: set[str] = set()
     for raw_item in raw.items:
         name = raw_item.name_raw.strip()
         if not name:
             continue
-        if re.search(r"\b(INDIRIM|ISKONTO|KAMPANYA)\b", fold(name)):
-            # Printed with a minus sign ("-20,00"); only the size of the discount matters.
+        # A discount is a line named INDIRIM / ISKONTO / KAMPANYA, or any line whose amount is
+        # printed with a minus sign (real-data finding 2026-12-02: "<product> IND %10  -1.300,21"
+        # has the product's name, so the name alone does not say it is a discount).
+        is_negative = _is_negative(raw_item.total_price)
+        if is_negative or re.search(r"\b(INDIRIM|ISKONTO|KAMPANYA)\b", fold(name)):
+            # Only the size of the discount matters.
             amount = (raw_item.total_price or "").strip().lstrip("-−–(").rstrip(")")
             discount_minor += _money_or_none(amount, issues) or 0
+            discount_names.add(fold(name))
             continue
         unit_minor = _money_or_none(raw_item.unit_price, issues)
         total_minor = _money_or_none(raw_item.total_price, issues)
@@ -273,7 +279,27 @@ def _parse_items(raw: RawReceiptExtraction, issues: list[str]) -> tuple[list[Par
                 total_price_minor=total_minor,
             )
         )
+    # A line without any amount that repeats the name of a discount is the label printed above the
+    # discount's amount, not a purchased product.
+    items = [
+        item
+        for item in items
+        if not (
+            fold(item.name_raw) in discount_names
+            and item.quantity is None
+            and item.unit_price_minor is None
+            and item.total_price_minor is None
+        )
+    ]
     return items, discount_minor
+
+
+def _is_negative(value: str | None) -> bool:
+    """An amount printed with a minus sign: `-1.300,21`, `−20,00`, `20,00-` or `(20,00)`."""
+    if value is None or not any(char.isdigit() for char in value):
+        return False
+    text = value.strip()
+    return text.startswith(("-", "−", "–", "(")) or text.endswith(("-", "−", "–", ")"))
 
 
 def _money_or_none(value: str | None, issues: list[str]) -> int | None:

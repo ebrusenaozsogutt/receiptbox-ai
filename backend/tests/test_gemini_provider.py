@@ -228,7 +228,7 @@ def test_every_call_is_logged_with_metadata_and_never_the_text(
     (record,) = [r for r in caplog.records if r.name == "receiptbox.ai"]
     assert record.provider == "gemini"
     assert record.model == "test-model"
-    assert record.prompt_version == "receipt_extract.v1"
+    assert record.prompt_version == "receipt_extract.v2"
     assert record.input_tokens == 120
     assert record.output_tokens == 45
     assert record.outcome == "ok"

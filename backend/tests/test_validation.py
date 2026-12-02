@@ -331,6 +331,66 @@ def test_an_unparseable_or_impossible_date_is_dropped() -> None:
         assert "date_unparseable" in result.issues
 
 
+# ---- discounts printed with a minus sign -------------------------------------------------------
+
+# Structure of a real department-store receipt (2026-12-02), re-typed with invented names and
+# amounts: a discount line that carries the product's own name ("... IND %10 -130,00"), a campaign
+# label line without an amount, and the campaign's own negative line.
+DISCOUNT_TEXT = """DEMO MAGAZACILIK A.S.
+TARIH 14.11.2026 SAAT 18:42
+KAZAK MODEL 7            450,00
+KAZAK IND %10           -130,00
+SEPET KAMPANYASI (K1)
+KEMER                    439,00
+SEPET KAMPANYASI (K1)   -129,00
+POSET                      1,50
+TOPLAM                   631,50
+KREDI KARTI              631,50
+"""
+
+
+def discount_answer(*, with_label: bool = True) -> RawReceiptExtraction:
+    items = [
+        item("KAZAK MODEL 7", "450,00", "1"),
+        item("KAZAK IND %10", "-130,00"),
+    ]
+    if with_label:
+        items.append(item("SEPET KAMPANYASI (K1)", None))
+    items += [
+        item("KEMER", "439,00", "1"),
+        item("SEPET KAMPANYASI (K1)", "-129,00"),
+        item("POSET", "1,50", "1"),
+    ]
+    return raw(total="631,50", items=items)
+
+
+def test_lines_with_a_minus_sign_are_discounts_whatever_their_name() -> None:
+    result = check(discount_answer(), DISCOUNT_TEXT)
+
+    assert [i.name_raw for i in result.items] == ["KAZAK MODEL 7", "KEMER", "POSET"]
+    assert result.discount_minor == 13000 + 12900
+    assert result.confidence["items"] == Confidence.HIGH
+    assert "item_price_unparseable" not in result.issues
+    assert "item_price_missing" not in result.issues
+    assert "items_sum_mismatch" not in result.issues
+
+
+def test_a_label_line_without_an_amount_is_dropped_only_when_a_discount_has_its_name() -> None:
+    kept = check(
+        raw(total="631,50", items=[item("KEMER", "630,00"), item("SEPET KAMPANYASI", None)]),
+        DISCOUNT_TEXT,
+    )
+    assert [i.name_raw for i in kept.items] == ["KEMER", "SEPET KAMPANYASI"]
+    assert "item_price_missing" in kept.issues  # nothing says it is a discount label
+
+
+def test_a_lone_dash_is_not_a_discount() -> None:
+    result = check(raw(items=[item("EKMEK", "-"), item("SUT 1L", "82,40")]))
+
+    assert [i.name_raw for i in result.items] == ["EKMEK", "SUT 1L"]
+    assert result.discount_minor == 0
+
+
 # ---- time ------------------------------------------------------------------------------------
 
 
