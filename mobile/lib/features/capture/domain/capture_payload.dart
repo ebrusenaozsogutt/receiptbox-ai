@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../../../core/ocr/image_preprocessor.dart';
 import '../../../core/privacy/pii_masker.dart';
 
 /// What the user is capturing. Camera is always a receipt; gallery and share ask.
@@ -62,9 +63,19 @@ class CaptureResult {
     required this.pageCount,
     this.debugOriginalText,
     this.retainedImage,
+    this.imageLongEdge,
   });
 
   final CapturePayload payload;
+
+  /// The long edge in pixels of the first page the text was read from (null when unknown).
+  final int? imageLongEdge;
+
+  /// The photo is so small that the print is only a few pixels high and the text reader is likely
+  /// to confuse digits ("Fotoğraf küçük" hint).
+  bool get lowResolution =>
+      imageLongEdge != null &&
+      imageLongEdge! < ImagePreprocessor.lowResolutionLongEdge;
 
   /// How many items of each kind were masked (counts only, never the values).
   final Map<PiiType, int> maskedCounts;
@@ -87,6 +98,7 @@ class CaptureResult {
     maskedCounts: maskedCounts,
     pageCount: pageCount,
     debugOriginalText: debugOriginalText,
+    imageLongEdge: imageLongEdge,
   );
 
   bool get retainedIsPdf => retainedImage?.path.endsWith('.pdf') ?? false;

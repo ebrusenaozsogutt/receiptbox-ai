@@ -89,6 +89,21 @@ void main() {
     expect(result.maskedCounts[PiiType.phone], 1);
   });
 
+  test('a small photo is reported as low resolution, a big one is not', () async {
+    // The 40x40 test image is far below the limit; a 1600 px one is above it.
+    final small = await pipeline(text: FakeTextEngine(receipt))
+        .process(input(await inputImage()));
+    expect(small.imageLongEdge, 40);
+    expect(small.lowResolution, isTrue);
+
+    final bigFile = await File('${root.path}/big.jpg').writeAsBytes(
+      Uint8List.fromList(img.encodeJpg(img.Image(width: 1600, height: 1000))),
+    );
+    final big = await pipeline(text: FakeTextEngine(receipt)).process(input(bigFile));
+    expect(big.imageLongEdge, 1600);
+    expect(big.lowResolution, isFalse);
+  });
+
   test('the original text is dropped in release mode', () async {
     final result = await pipeline(text: FakeTextEngine(receipt))
         .process(input(await inputImage()));

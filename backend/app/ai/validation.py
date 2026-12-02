@@ -79,11 +79,19 @@ def fold(text: str) -> str:
 
 
 _MONEY_TOKEN = re.compile(r"\d[\d.,]*\d|\d")
+# A four-digit year may be followed directly by the time ("04/09/202614:42"): some receipt
+# printers (and the OCR) glue them together. Real-data finding 2026-12-02: "24 07 2026" (spaces
+# as separators) and the glued form were both rejected, so no date was read.
+_YEAR_END = r"(?=\D|\d{2}:\d{2}|$)"
 _DATE_IN_TEXT = re.compile(
     r"(?<!\d)(\d{4})\s?-\s?(\d{1,2})\s?-\s?(\d{1,2})(?!\d)"  # 2026-11-14
-    r"|(?<!\d)(\d{1,2})\s?[./-]\s?(\d{1,2})\s?[./-]\s?(\d{4}|\d{2})(?!\d)"  # 14.11.2026, 14/11/26
+    rf"|(?<!\d)(\d{{1,2}})\s?[./-]\s?(\d{{1,2}})\s?[./-]\s?(\d{{4}}){_YEAR_END}"  # 14.11.2026
+    r"|(?<!\d)(\d{1,2})\s?[./-]\s?(\d{1,2})\s?[./-]\s?(\d{2})(?!\d)"  # 14/11/26
+    rf"|(?<!\d)(\d{{1,2}}) (\d{{1,2}}) (\d{{4}}){_YEAR_END}"  # 24 07 2026
 )
-_TIME_IN_TEXT = re.compile(r"(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?!\d)")
+_TIME_IN_TEXT = re.compile(
+    r"(?:(?<!\d)|(?<=[./-]\d{4}))([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?!\d)"
+)
 _WORD_SPLIT = re.compile(r"[^A-Z0-9]+")
 
 
@@ -104,10 +112,14 @@ def _dates_in(text: str) -> set[date]:
         try:
             if groups[0] is not None:
                 found.add(date(int(groups[0]), int(groups[1]), int(groups[2])))
-            else:
-                year = int(groups[5])
-                year += 2000 if year < 100 else 0
-                found.add(date(year, int(groups[4]), int(groups[3])))
+                continue
+            # day, month, year: the first of the three day-first forms that matched
+            day, month, year_text = next(
+                groups[start : start + 3] for start in (3, 6, 9) if groups[start] is not None
+            )
+            year = int(year_text)
+            year += 2000 if year < 100 else 0
+            found.add(date(year, int(month), int(day)))
         except ValueError:
             continue
     return found

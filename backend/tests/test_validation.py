@@ -277,6 +277,52 @@ def test_a_date_older_than_five_years_is_dropped() -> None:
     assert check(raw(date="19.11.2021"), edge).extraction.date == date(2021, 11, 19)
 
 
+# Date formats seen on real receipts (2026-12-02), re-typed with invented dates and shops: the
+# model read "24 07 2026" correctly but the parser knew only . / - as separators, and one printer
+# glues the time to the year. No real data is in these strings.
+@pytest.mark.parametrize(
+    ("line", "answer", "expected_time"),
+    [
+        ("TARIH 24 07 2026   SAAT 12:30", "24 07 2026", "12:30"),
+        ("24 07 2026 12:30", "24.07.2026", "12:30"),
+        ("04/09/202614:42 FIS NO 0012", "04/09/2026", "14:42"),
+        ("04/09/2026 14:42", "04/09/2026 14:42", "14:42"),
+        ("TARIH: 04-09-2026 SAAT: 14:42", "04.09.2026", "14:42"),
+        ("5.7.26 09:15", "05.07.2026", "09:15"),
+        ("TARIH 2026 - 09 - 04  14:42", "2026-09-04", "14:42"),
+    ],
+)
+def test_the_date_formats_of_real_receipts_are_read(
+    line: str, answer: str, expected_time: str
+) -> None:
+    text = TEXT.replace("TARIH: 14.11.2026   SAAT: 18:42", line)
+    expected_day = date(2026, 7, 24) if "24" in line and "07" in line else None
+
+    result = check(raw(date=answer, time=expected_time), text)
+
+    assert result.extraction.date is not None, result.issues
+    assert result.confidence["date"] == Confidence.HIGH
+    assert result.extraction.time is not None, result.issues
+    assert str(result.extraction.time)[:5] == expected_time
+    if expected_day:
+        assert result.extraction.date == expected_day
+
+
+def test_a_date_that_only_looks_like_one_is_still_not_accepted() -> None:
+    # "1 12 2026" in a quantity-like line is a date only if the model says so AND it is valid; a
+    # month of 13 or a day of 32 never becomes a date.
+    text = TEXT.replace("TARIH: 14.11.2026   SAAT: 18:42", "ADET 32 13 2026")
+    result = check(raw(date="32.13.2026", time=None), text)
+
+    assert result.extraction.date is None
+    assert "date_unparseable" in result.issues
+
+
+def test_the_time_is_not_taken_from_inside_a_longer_number() -> None:
+    text = TEXT.replace("SAAT: 18:42", "NO 9918:42")
+    assert check(raw(time="18:42"), text).extraction.time is None
+
+
 def test_an_unparseable_or_impossible_date_is_dropped() -> None:
     for printed in ("yesterday", "31.02.2026", "14.11"):
         result = check(raw(date=printed))

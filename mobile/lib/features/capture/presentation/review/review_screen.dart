@@ -172,6 +172,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             kind: MessageBannerKind.info,
           ),
         ],
+        if (review.result?.lowResolution ?? false) ...[
+          const SizedBox(height: AppSpacing.s),
+          const MessageBanner(
+            'Fotoğraf küçük, yazılar yanlış okunmuş olabilir. Alanları kontrol et; '
+            'bir dahaki sefere fişe biraz daha yakından, düz ve aydınlıkta çek.',
+            kind: MessageBannerKind.info,
+          ),
+        ],
         if (review.resumed) ...[
           const SizedBox(height: AppSpacing.s),
           const MessageBanner(

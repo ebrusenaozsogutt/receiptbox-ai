@@ -14,6 +14,22 @@ Uint8List jpeg(int width, int height, {int? exifOrientation}) {
 }
 
 void main() {
+  // Real-data finding 2026-12-02: 576x1024 photos made the text reader confuse digits.
+  test('the long edge of the result is reported and small photos count as low resolution', () {
+    expect(ImagePreprocessor.processWithSize(jpeg(576, 1024)).longEdge, 1024);
+    expect(ImagePreprocessor.processWithSize(jpeg(4000, 3000)).longEdge, 2000);
+    expect(
+      ImagePreprocessor.processWithSize(jpeg(576, 1024)).longEdge <
+          ImagePreprocessor.lowResolutionLongEdge,
+      isTrue,
+    );
+    expect(
+      ImagePreprocessor.processWithSize(jpeg(1600, 1200)).longEdge <
+          ImagePreprocessor.lowResolutionLongEdge,
+      isFalse,
+    );
+  });
+
   test('a big photo is scaled so that the long edge is 2000 px and the ratio stays', () {
     final out = img.decodeJpg(
       ImagePreprocessor.processBytes(jpeg(4000, 3000)),

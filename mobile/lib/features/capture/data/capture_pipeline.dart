@@ -70,11 +70,14 @@ class CapturePipeline {
 
       Map<String, dynamic>? qrPayload;
       File? firstPrepared;
+      int? firstLongEdge;
       final pageTexts = <String>[];
       for (final page in pages) {
         final File prepared;
         try {
-          prepared = await preprocessor.prepare(page, temp);
+          final size = await preprocessor.prepareWithSize(page, temp);
+          prepared = size.file;
+          firstLongEdge ??= size.longEdge;
         } on UnsupportedImageException {
           throw const CaptureException(CaptureFailure.unsupportedFile);
         }
@@ -117,6 +120,7 @@ class CapturePipeline {
         pageCount: pages.length,
         debugOriginalText: keepOriginalForDebug ? original : null,
         retainedImage: retained,
+        imageLongEdge: firstLongEdge,
       );
     } finally {
       if (!succeeded && retained != null) await _deleteQuietly(retained);

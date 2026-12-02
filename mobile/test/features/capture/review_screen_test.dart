@@ -44,7 +44,7 @@ ExtractionResult _extraction({
   lines: lines,
 );
 
-CaptureResult _captured({File? kept}) => CaptureResult(
+CaptureResult _captured({File? kept, int? longEdge}) => CaptureResult(
   payload: CapturePayload(
     kind: CaptureKind.receipt,
     maskedText: 'MIGROS\nTOPLAM 270,30',
@@ -54,6 +54,7 @@ CaptureResult _captured({File? kept}) => CaptureResult(
   maskedCounts: const {PiiType.phone: 1},
   pageCount: 1,
   retainedImage: kept,
+  imageLongEdge: longEdge,
 );
 
 Future<TestApp> _openReview(
@@ -116,6 +117,17 @@ final _cancel = find.byKey(const Key('review_cancel'));
 
 void main() {
   group('what the screen shows', () {
+    // Real-data finding 2026-12-02: 576x1024 photos made the text reader confuse digits.
+    testWidgets('a small photo gets a hint, a big one does not', (tester) async {
+      await _openReview(tester, captured: _captured(longEdge: 1024));
+      expect(find.textContaining('Fotoğraf küçük'), findsOneWidget);
+    });
+
+    testWidgets('no hint for a photo of a normal size', (tester) async {
+      await _openReview(tester, captured: _captured(longEdge: 2000));
+      expect(find.textContaining('Fotoğraf küçük'), findsNothing);
+    });
+
     testWidgets('a clearly read receipt: every field is checked, no warnings', (
       tester,
     ) async {
