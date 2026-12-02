@@ -73,6 +73,12 @@ class FakeAuthApi implements AuthApi {
   ApiError? deleteError;
   bool? lastIsAdultConfirmed;
 
+  /// What the app sent as the optional name, and the server's copy of it.
+  String? lastRegisterName;
+  String? serverDisplayName;
+  int setDisplayNameCalls = 0;
+  ApiError? setDisplayNameError;
+
   /// The server's copy of the AI consent, and what the app asked it to change.
   bool serverAiConsent = false;
   int setAiConsentCalls = 0;
@@ -96,9 +102,14 @@ class FakeAuthApi implements AuthApi {
     required String email,
     required String password,
     required bool isAdultConfirmed,
+    String? displayName,
   }) async {
     registerCalls++;
     lastIsAdultConfirmed = isAdultConfirmed;
+    lastRegisterName = displayName;
+    serverDisplayName = displayName == null || displayName.trim().isEmpty
+        ? null
+        : displayName.trim();
     if (registerError != null) throw registerError!;
     if (passwords.containsKey(email)) {
       throw apiError('EMAIL_ALREADY_REGISTERED', status: 409);
@@ -141,7 +152,16 @@ class FakeAuthApi implements AuthApi {
       isAdultConfirmed: true,
       createdAt: DateTime(2026, 11, 16),
       aiConsent: serverAiConsent,
+      displayName: serverDisplayName,
     );
+  }
+
+  @override
+  Future<UserProfile> setDisplayName(String? value) async {
+    setDisplayNameCalls++;
+    if (setDisplayNameError != null) throw setDisplayNameError!;
+    serverDisplayName = value;
+    return me();
   }
 
   @override

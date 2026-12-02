@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +24,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _name = TextEditingController();
   bool _hidePassword = true;
   bool _adultConfirmed = false;
   bool _loading = false;
@@ -32,6 +34,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _name.dispose();
     super.dispose();
   }
 
@@ -51,6 +54,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             email: _email.text.trim(),
             password: _password.text,
             isAdultConfirmed: _adultConfirmed,
+            displayName: _name.text,
           );
     } on ApiError catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -74,6 +78,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 MessageBanner(_error!),
                 const SizedBox(height: AppSpacing.l),
               ],
+              AppTextField(
+                label: 'Adın (isteğe bağlı)',
+                hintText: 'Ana ekranda "Merhaba, Adın" yazar',
+                controller: _name,
+                autofillHints: const [AutofillHints.givenName],
+                textInputAction: TextInputAction.next,
+                keyboardType: TextInputType.name,
+                enabled: !_loading,
+                inputFormatters: [LengthLimitingTextInputFormatter(40)],
+                fieldKey: const Key('register_display_name'),
+              ),
+              const SizedBox(height: AppSpacing.inputGap),
               AppTextField(
                 label: 'E-posta',
                 hintText: 'ornek@eposta.com',

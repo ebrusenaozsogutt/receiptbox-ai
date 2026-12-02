@@ -517,6 +517,7 @@ Masks before upload, replacing with tokens like `[IBAN]`, `[CARD]`, `[TCKN]`, `[
 - Input limits: masked text ≤ 20 KB, uploads ≤ 10 MB, MIME whitelist (jpeg, png, pdf).
 - Logs never contain OCR text, amounts with merchant names together, tokens or e-mails.
 - Account deletion: `DELETE /me` removes all rows and files.
+- The optional first name (`users.display_name`, shown as "Merhaba, <ad>") is personal data: visible only to its owner, deleted with the account, never logged and never sent to the AI provider.
 
 ### 15.3 Data retention & consent
 
@@ -532,7 +533,7 @@ All endpoints under `/api/v1`, JSON, JWT bearer auth except auth endpoints. Erro
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/register` · `POST /auth/login` · `POST /auth/refresh` · `POST /auth/logout` · `GET /me` · `DELETE /me` |
+| Auth | `POST /auth/register` · `POST /auth/login` · `POST /auth/refresh` · `POST /auth/logout` · `GET /me` · `PATCH /me` (optional first name) · `DELETE /me` |
 | Reference | `GET /categories` |
 | Extraction | `POST /extract/receipt` · `POST /extract/einvoice-qr` · `POST /extract/bank-screenshot` |
 | Observations | `GET /observations?status=PENDING_REVIEW` · `POST /observations/{id}/confirm` (body: edited fields, create_product?) · `POST /observations/{id}/reject` |

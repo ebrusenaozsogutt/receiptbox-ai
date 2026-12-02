@@ -82,9 +82,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// "Adın": a small dialog; blank removes the name. It is personal data and stays out of
+  /// everything sent to the AI service.
+  Future<void> _editName() async {
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          _NameDialog(initial: ref.read(authProvider).user?.displayName ?? ''),
+    );
+    if (saved == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(authProvider.notifier).setDisplayName(saved);
+    } on ApiError catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final email = ref.watch(authProvider).user?.email;
+    final name = ref.watch(authProvider).user?.displayName;
     final keepImages = ref.watch(keepReceiptImagesProvider);
     final aiConsent = ref.watch(aiConsentProvider);
 
@@ -95,10 +113,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         children: [
           const _SectionLabel('HESAP'),
           Card(
-            child: ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: const Text('E-posta'),
-              subtitle: Text(email ?? '—'),
+            child: Column(
+              children: [
+                ListTile(
+                  key: const Key('display_name_tile'),
+                  leading: const Icon(Icons.badge_outlined),
+                  title: const Text('Adın'),
+                  subtitle: Text(
+                    name == null || name.isEmpty
+                        ? 'Eklemek için dokun (isteğe bağlı)'
+                        : name,
+                  ),
+                  trailing: const Icon(Icons.edit_outlined),
+                  onTap: _busy ? null : _editName,
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.person_outline),
+                  title: const Text('E-posta'),
+                  subtitle: Text(email ?? '—'),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.xxl),
@@ -173,6 +208,56 @@ class _SectionLabel extends StatelessWidget {
         text, // already upper case: Dart's toUpperCase() would turn 'i' into 'I', not 'İ'
         style: AppTextStyles.overline.copyWith(color: AppColors.textMuted),
       ),
+    );
+  }
+}
+
+/// The "Adın" dialog. It owns its text controller, so the controller outlives the closing
+/// animation of the dialog.
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Adın'),
+      content: TextField(
+        key: const Key('display_name_field'),
+        controller: _controller,
+        autofocus: true,
+        maxLength: 40,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(
+          hintText: 'Boş bırakırsan ana ekranda yalnızca "Merhaba" yazar',
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('display_name_cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('İptal'),
+        ),
+        FilledButton(
+          key: const Key('display_name_save'),
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('Kaydet'),
+        ),
+      ],
     );
   }
 }

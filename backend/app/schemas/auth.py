@@ -11,6 +11,14 @@ class RegisterRequest(BaseModel):
     email: str = Field(max_length=320)
     password: SecretStr = Field(max_length=1024)
     is_adult_confirmed: bool
+    # Optional first name; the service trims it and answers 422 INVALID_DISPLAY_NAME if too long.
+    display_name: str | None = Field(default=None, max_length=200)
+
+
+class UpdateProfileRequest(BaseModel):
+    """PATCH /me: only the display name can be changed here (null or blank removes it)."""
+
+    display_name: str | None = Field(max_length=200)
 
 
 class LoginRequest(BaseModel):
@@ -40,6 +48,7 @@ class UserResponse(BaseModel):
     email: str
     is_adult_confirmed: bool
     ai_consent: bool
+    display_name: str | None = None
     created_at: datetime
 
 

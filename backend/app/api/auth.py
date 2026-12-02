@@ -10,6 +10,7 @@ from app.schemas.auth import (
     RefreshRequest,
     RegisterRequest,
     TokenResponse,
+    UpdateProfileRequest,
     UserResponse,
 )
 from app.schemas.errors import ErrorResponse
@@ -36,7 +37,8 @@ def _token_response(tokens: TokenPair) -> TokenResponse:
         409: {"model": ErrorResponse, "description": "EMAIL_ALREADY_REGISTERED"},
         422: {
             "model": ErrorResponse,
-            "description": "INVALID_EMAIL, WEAK_PASSWORD or ADULT_CONFIRMATION_REQUIRED",
+            "description": "INVALID_EMAIL, WEAK_PASSWORD, ADULT_CONFIRMATION_REQUIRED or "
+            "INVALID_DISPLAY_NAME",
         },
     },
 )
@@ -45,6 +47,7 @@ async def register(body: RegisterRequest, service: AuthServiceDep) -> TokenRespo
         email=body.email,
         password=body.password.get_secret_value(),
         is_adult_confirmed=body.is_adult_confirmed,
+        display_name=body.display_name,
     )
     return _token_response(tokens)
 
@@ -79,6 +82,22 @@ async def logout(body: LogoutRequest, service: AuthServiceDep) -> Response:
 
 @router.get("/me", response_model=UserResponse, responses=_UNAUTHORIZED)
 async def get_me(current_user: CurrentUser) -> UserResponse:
+    return UserResponse.model_validate(current_user)
+
+
+@router.patch(
+    "/me",
+    response_model=UserResponse,
+    responses={
+        **_UNAUTHORIZED,
+        422: {"model": ErrorResponse, "description": "INVALID_DISPLAY_NAME (over 40 characters)"},
+    },
+)
+async def patch_me(
+    body: UpdateProfileRequest, current_user: CurrentUser, service: AuthServiceDep
+) -> UserResponse:
+    """Sets (or, with null / blank, removes) the optional first name shown on the home screen."""
+    current_user.display_name = await service.set_display_name(current_user.id, body.display_name)
     return UserResponse.model_validate(current_user)
 
 

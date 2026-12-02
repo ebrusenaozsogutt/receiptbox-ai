@@ -19,6 +19,8 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # Spec 15.3: AI extraction needs the user's consent that masked text goes to an external
     # AI provider. Off until the app reports the user's choice (PUT /me/ai-consent).
     ai_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    # Optional first name for "Merhaba, <ad>" (D-025). Personal data: never sent to the AI.
+    display_name: Mapped[str | None] = mapped_column(String(40))
 
 
 class RefreshToken(UUIDPrimaryKeyMixin, TimestampMixin, UserOwnedMixin, Base):

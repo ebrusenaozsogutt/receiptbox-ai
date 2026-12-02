@@ -55,12 +55,14 @@ class Auth extends _$Auth {
     required String email,
     required String password,
     required bool isAdultConfirmed,
+    String? displayName,
   }) async {
     try {
       final tokens = await _api.register(
         email: email,
         password: password,
         isAdultConfirmed: isAdultConfirmed,
+        displayName: displayName,
       );
       await _startSession(tokens);
     } on Object catch (error) {
@@ -110,6 +112,19 @@ class Auth extends _$Auth {
     if (state.user == null) return;
     try {
       state = AuthState.authenticated(await _api.setAiConsent(value));
+    } on Object catch (error) {
+      throw apiErrorFrom(error);
+    }
+  }
+
+  /// Settings > "Adın": saved on the server, then shown on Home. Blank removes the name. Failures
+  /// are reported with a Turkish message.
+  Future<void> setDisplayName(String? value) async {
+    final name = value?.trim();
+    try {
+      state = AuthState.authenticated(
+        await _api.setDisplayName(name == null || name.isEmpty ? null : name),
+      );
     } on Object catch (error) {
       throw apiErrorFrom(error);
     }

@@ -21,6 +21,7 @@ from app.core.errors import (
     EmailAlreadyRegisteredError,
     ExpiredTokenError,
     InvalidCredentialsError,
+    InvalidDisplayNameError,
     InvalidEmailError,
     InvalidTokenError,
     WeakPasswordError,
@@ -70,6 +71,19 @@ def validate_email(email: str) -> None:
         raise InvalidEmailError()
 
 
+DISPLAY_NAME_MAX_LENGTH = 40
+
+
+def clean_display_name(raw: str | None) -> str | None:
+    """The optional first name: spaces trimmed and collapsed; empty means "no name" (None)."""
+    if raw is None:
+        return None
+    name = " ".join(raw.split())
+    if len(name) > DISPLAY_NAME_MAX_LENGTH:
+        raise InvalidDisplayNameError()
+    return name or None
+
+
 def validate_password(password: str) -> None:
     """At least 8 characters (at most 128), with at least one letter and one digit."""
     if not (PASSWORD_MIN_LENGTH <= len(password) <= PASSWORD_MAX_LENGTH):
@@ -93,10 +107,18 @@ class AuthService:
 
     # ---- register / login --------------------------------------------------------------
 
-    async def register(self, *, email: str, password: str, is_adult_confirmed: bool) -> TokenPair:
+    async def register(
+        self,
+        *,
+        email: str,
+        password: str,
+        is_adult_confirmed: bool,
+        display_name: str | None = None,
+    ) -> TokenPair:
         email = normalize_email(email)
         validate_email(email)
         validate_password(password)
+        name = clean_display_name(display_name)
         if not is_adult_confirmed:
             raise AdultConfirmationRequiredError()
 
@@ -107,6 +129,7 @@ class AuthService:
                 email=email,
                 password_hash=await asyncio.to_thread(hash_password, password),
                 is_adult_confirmed=True,
+                display_name=name,
             )
         except IntegrityError as error:  # two registrations for the same e-mail raced
             await self._session.rollback()
@@ -172,6 +195,12 @@ class AuthService:
             await self._session.commit()
 
     # ---- account -----------------------------------------------------------------------
+
+    async def set_display_name(self, user_id: uuid.UUID, value: str | None) -> str | None:
+        name = clean_display_name(value)
+        await self._users.set_display_name(user_id, name)
+        await self._session.commit()
+        return name
 
     async def set_ai_consent(self, user_id: uuid.UUID, value: bool) -> None:
         await self._users.set_ai_consent(user_id, value)

@@ -6,7 +6,11 @@ class UserProfile {
     required this.isAdultConfirmed,
     required this.createdAt,
     this.aiConsent = false,
+    this.displayName,
   });
+
+  /// The optional first name shown on Home ("Merhaba, Ebru"). Null when none was given.
+  final String? displayName;
 
   final String id;
   final String email;
@@ -23,6 +27,7 @@ class UserProfile {
       isAdultConfirmed: json['is_adult_confirmed'] as bool,
       createdAt: DateTime.parse(json['created_at'] as String),
       aiConsent: json['ai_consent'] as bool? ?? false,
+      displayName: json['display_name'] as String?,
     );
   }
 }

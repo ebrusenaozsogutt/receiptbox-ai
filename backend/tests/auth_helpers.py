@@ -20,6 +20,7 @@ async def register(
     email: str | None = None,
     password: str = PASSWORD,
     is_adult_confirmed: bool = True,
+    **extra: object,
 ) -> Response:
     return await client.post(
         "/api/v1/auth/register",
@@ -27,6 +28,7 @@ async def register(
             "email": email if email is not None else new_email(),
             "password": password,
             "is_adult_confirmed": is_adult_confirmed,
+            **extra,
         },
     )
 

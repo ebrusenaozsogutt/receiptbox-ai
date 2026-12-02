@@ -40,6 +40,8 @@ String messageForCode(String code, {int? retryAfterSeconds}) {
       return 'Bu e-posta adresiyle zaten bir hesap var. Giriş yapmayı dene.';
     case 'INVALID_EMAIL':
       return 'Geçerli bir e-posta adresi gir.';
+    case 'INVALID_DISPLAY_NAME':
+      return 'Adın en fazla 40 karakter olabilir.';
     case 'WEAK_PASSWORD':
       return 'Parola 8-128 karakter olmalı ve en az bir harf ile bir rakam içermeli.';
     case 'ADULT_CONFIRMATION_REQUIRED':

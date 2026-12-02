@@ -36,6 +36,19 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-02 — Fixes from the owner's first real receipts (P15 follow-up)
+- Found with systematic debugging on the real account (backend logs, DB rows, adb logcat, stored photos); decisions P-106 – P-109.
+  1. **"The app jumped back, no purchases, no images."** No crash: an APK reinstall at 11:31:33 force-stopped the app during the first review; nothing had been confirmed yet, so Harcamalar was correctly empty (the later purchases and their photos are intact). Real defects fixed: an interrupted review could not be reopened (now a "Tamamlanmamış fiş" banner rebuilds it from the stored reading; no photo after a resume), and the same receipt could be saved twice (a pending copy is replaced by the new capture; a saved copy gives a warning, `duplicate_of_transaction_id`).
+  2. **Dates.** The model read `24 07 2026`, but the parser knew only `. / -`; another printer glues the time to the year (`04/09/202614:42`). Both parse now (date, time, and the "must appear in the text" check). A day destroyed by OCR, or a garbled year, stays null as the spec says. Root cause underneath: the stored photos were 576x1024 px; the review screen warns when a photo's long edge is under 1,200 px.
+  3. **Item prices.** A discount line that carries the product's name (`... IND %10  -1.300,21`) was not recognised; any amount with a minus sign is a discount now, and its label line is dropped. Prompt `receipt_extract.v2` (keeps the minus sign). Replayed on the stored Boyner answer: items HIGH. Tuned on the dev split only (Boyner/Mavi); Armagan (test split) was not used for items (P-108).
+  4. **Optional first name** (migration 0010, `PATCH /me`, register field, Ayarlar > Adın, "Merhaba, <ad>"), privacy notes updated (spec 15.2, consent screen). It reverses the "no name stored" part of P-083 (P-109).
+- Tests: backend **1515** (was 1481), Flutter **735** (was 718), harness 44; the new ones cover the recapture rules, the resume banner and review, the date/time formats (synthetic copies of the real formats, no real data), minus-sign discounts, the low-resolution hint, and the display name (API, register, Ayarlar, Home, "never in the AI layer").
+- Known gaps / next:
+  - A real phone photo (full resolution) has not been tried yet: the emulator's 576x1024 images exaggerate the OCR problems. Please try a few real phone photos.
+  - Quantity lines (`2 X 12,50`) and `%10` VAT: no failing example in the dev split yet, so no change (send one if you see it).
+  - Armagan's OCR digit errors (`*899,00` -> `1899,00`) are an OCR-quality problem; they stay in the E1 test split untouched.
+  - The QR code of the receipts could not be read at 576x1024 (hypothesis: too small); not verified with a full-size photo.
+
 ### 2026-12-01 — P15 E3 assistant complete (88/88)
 - Final run `ai/experiments/results/e3/20261201-132129` (gemini-3.5-flash-lite, free tier). The questions were asked over three days (40 on 2026-11-27, 35 on 2026-11-30, the rest on 2026-12-01), each day under the 80-request budget; earlier answers came from the committed cache. Table: `docs/report_assets/e3_assistant.md`, figure `e3_correct_by_group.png`.
   - Tool selection **100 %** (88/88); correct answers **96.6 %** [92.0–100] (85/88); numeric correctness **96.7 %** [91.8–100] (n = 61).

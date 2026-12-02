@@ -100,6 +100,11 @@ class AdultConfirmationRequiredError(ValidationFailedError):
     default_message = "You must confirm that you are 18 or older."
 
 
+class InvalidDisplayNameError(ValidationFailedError):
+    code = "INVALID_DISPLAY_NAME"
+    default_message = "The name must be at most 40 characters."
+
+
 class EmailAlreadyRegisteredError(ConflictError):
     code = "EMAIL_ALREADY_REGISTERED"
     default_message = "An account with this e-mail address already exists."

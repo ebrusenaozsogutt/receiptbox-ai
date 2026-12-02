@@ -28,8 +28,20 @@ class UserRepository:
             await self._session.execute(select(User).where(User.id == user_id))
         ).scalar_one_or_none()
 
-    async def add(self, *, email: str, password_hash: str, is_adult_confirmed: bool) -> User:
-        user = User(email=email, password_hash=password_hash, is_adult_confirmed=is_adult_confirmed)
+    async def add(
+        self,
+        *,
+        email: str,
+        password_hash: str,
+        is_adult_confirmed: bool,
+        display_name: str | None = None,
+    ) -> User:
+        user = User(
+            email=email,
+            password_hash=password_hash,
+            is_adult_confirmed=is_adult_confirmed,
+            display_name=display_name,
+        )
         self._session.add(user)
         await self._session.flush()
         return user
@@ -37,6 +49,11 @@ class UserRepository:
     async def set_password_hash(self, user_id: uuid.UUID, password_hash: str) -> None:
         await self._session.execute(
             update(User).where(User.id == user_id).values(password_hash=password_hash)
+        )
+
+    async def set_display_name(self, user_id: uuid.UUID, value: str | None) -> None:
+        await self._session.execute(
+            update(User).where(User.id == user_id).values(display_name=value)
         )
 
     async def set_ai_consent(self, user_id: uuid.UUID, value: bool) -> None:

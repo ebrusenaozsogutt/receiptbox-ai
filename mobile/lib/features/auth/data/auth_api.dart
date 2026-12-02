@@ -14,6 +14,7 @@ abstract interface class AuthApi {
     required String email,
     required String password,
     required bool isAdultConfirmed,
+    String? displayName,
   });
   Future<AuthTokens> login({required String email, required String password});
   Future<void> logout(String refreshToken);
@@ -21,6 +22,9 @@ abstract interface class AuthApi {
 
   /// `PUT /me/ai-consent`: tells the server whether AI extraction is allowed.
   Future<UserProfile> setAiConsent(bool value);
+
+  /// `PATCH /me`: the optional first name; null or blank removes it.
+  Future<UserProfile> setDisplayName(String? value);
   Future<void> deleteMe();
 }
 
@@ -37,6 +41,7 @@ class DioAuthApi implements AuthApi {
     required String email,
     required String password,
     required bool isAdultConfirmed,
+    String? displayName,
   }) async {
     final response = await _public.post<Map<String, dynamic>>(
       '/auth/register',
@@ -44,6 +49,8 @@ class DioAuthApi implements AuthApi {
         'email': email,
         'password': password,
         'is_adult_confirmed': isAdultConfirmed,
+        if (displayName != null && displayName.trim().isNotEmpty)
+          'display_name': displayName.trim(),
       },
     );
     return _tokens(response.data!);
@@ -80,6 +87,15 @@ class DioAuthApi implements AuthApi {
     final response = await _authenticated.put<Map<String, dynamic>>(
       '/me/ai-consent',
       data: {'ai_consent': value},
+    );
+    return UserProfile.fromJson(response.data!);
+  }
+
+  @override
+  Future<UserProfile> setDisplayName(String? value) async {
+    final response = await _authenticated.patch<Map<String, dynamic>>(
+      '/me',
+      data: {'display_name': value},
     );
     return UserProfile.fromJson(response.data!);
   }

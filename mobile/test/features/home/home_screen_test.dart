@@ -144,6 +144,21 @@ void main() {
     });
   });
 
+  group('the greeting', () {
+    testWidgets('says "Merhaba" alone when there is no name', (tester) async {
+      await _openHome(tester);
+      expect(find.text('Merhaba 👋'), findsOneWidget);
+    });
+
+    testWidgets('adds the first name when there is one', (tester) async {
+      await _openHome(
+        tester,
+        seed: (app) => app.api.serverDisplayName = 'Ebru',
+      );
+      expect(find.text('Merhaba, Ebru 👋'), findsOneWidget);
+    });
+  });
+
   group('the home screen', () {
     testWidgets('shows the Figma order: spending, attention, payments due', (
       tester,

@@ -79,8 +79,9 @@ class ConsentScreen extends ConsumerWidget {
                           icon: Icons.inventory_2_outlined,
                           title: 'Neler saklanır?',
                           body:
-                              'Hesap bilgilerin, onayladığın harcamalar ve ürünler, istersen '
-                              'fiş fotoğrafların. Banka ekran görüntüleri asla saklanmaz.',
+                              'Hesap bilgilerin (varsa adın), onayladığın harcamalar ve ürünler, istersen '
+                              'fiş fotoğrafların. Adın yapay zekâ hizmetine gönderilmez. Banka ekran '
+                              'görüntüleri asla saklanmaz.',
                         ),
                         const _ConsentPoint(
                           icon: Icons.delete_outline,

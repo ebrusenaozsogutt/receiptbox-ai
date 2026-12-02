@@ -401,7 +401,14 @@ async def test_me_returns_the_profile_and_never_the_password(
 
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"id", "email", "is_adult_confirmed", "ai_consent", "created_at"}
+    assert set(body) == {
+        "id",
+        "email",
+        "is_adult_confirmed",
+        "ai_consent",
+        "display_name",
+        "created_at",
+    }
     assert body["email"] == tokens["email"]
     assert body["is_adult_confirmed"] is True
     assert "password" not in response.text
@@ -624,7 +631,7 @@ async def test_openapi_documents_the_auth_endpoints(api_client: AsyncClient) -> 
     assert "post" in paths["/api/v1/auth/login"]
     assert "post" in paths["/api/v1/auth/refresh"]
     assert "post" in paths["/api/v1/auth/logout"]
-    assert set(paths["/api/v1/me"]) == {"get", "delete"}
+    assert set(paths["/api/v1/me"]) == {"get", "patch", "delete"}
     assert paths["/api/v1/auth/register"]["post"]["responses"]["201"]
     assert paths["/api/v1/auth/logout"]["post"]["responses"]["204"]
     assert "HTTPBearer" in schema["components"]["securitySchemes"]

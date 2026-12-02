@@ -71,6 +71,38 @@ void main() {
     expect(app.tokens.tokens, isNotNull);
   });
 
+  testWidgets('the first name is optional and sent when given', (tester) async {
+    final app = await TestApp.create();
+    await tester.pumpWidget(app.screen(const RegisterScreen()));
+    expect(find.text('Adın (isteğe bağlı)'), findsOneWidget);
+
+    await _fill(tester);
+    await tester.enterText(
+      find.byKey(const Key('register_display_name')),
+      '  Ebru ',
+    );
+    await _tickAdult(tester);
+    await _submit(tester);
+
+    expect(app.api.lastRegisterName?.trim(), 'Ebru');
+    expect(app.api.serverDisplayName, 'Ebru');
+  });
+
+  testWidgets('without a name registering works and sends none', (
+    tester,
+  ) async {
+    final app = await TestApp.create();
+    await tester.pumpWidget(app.screen(const RegisterScreen()));
+
+    await _fill(tester);
+    await _tickAdult(tester);
+    await _submit(tester);
+
+    expect(app.api.registerCalls, 1);
+    expect(app.api.serverDisplayName, isNull);
+    expect(app.tokens.tokens, isNotNull);
+  });
+
   testWidgets('tapping the sentence also ticks the box', (tester) async {
     final app = await TestApp.create();
     await tester.pumpWidget(app.screen(const RegisterScreen()));

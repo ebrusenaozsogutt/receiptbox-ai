@@ -47,8 +47,11 @@ class HomeHeader extends StatelessWidget {
     required this.month,
     required this.onPickMonth,
     required this.onBell,
+    this.name,
   });
 
+  /// The user's optional first name: "Merhaba, Ebru 👋"; without one "Merhaba 👋".
+  final String? name;
   final DateTime month;
   final VoidCallback onPickMonth;
   final VoidCallback onBell;
@@ -62,7 +65,12 @@ class HomeHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Merhaba 👋',
+                name == null || name!.trim().isEmpty
+                    ? 'Merhaba 👋'
+                    : 'Merhaba, ${name!.trim()} 👋',
+                key: const Key('home_greeting'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.bodyS.copyWith(color: AppColors.textMuted),
               ),
               const SizedBox(height: AppSpacing.xxxs),
@@ -415,7 +423,11 @@ class AttentionSection extends StatelessWidget {
 /// İADE / GARANTİ row of the Figma frame: badge, product, "Trendyol · iade son günü 17 Kasım",
 /// days left on the right (red for a return, orange for a warranty).
 class _DeadlineRow extends StatelessWidget {
-  const _DeadlineRow({required this.item, required this.first, required this.onTap});
+  const _DeadlineRow({
+    required this.item,
+    required this.first,
+    required this.onTap,
+  });
 
   final AttentionItem item;
   final bool first;
@@ -449,7 +461,9 @@ class _DeadlineRow extends StatelessWidget {
                   Text(product.name, style: AppTextStyles.bodyStrong),
                   Text(
                     [?product.merchant, '$what $day'].join(' · '),
-                    style: AppTextStyles.bodyS.copyWith(color: AppColors.textMuted),
+                    style: AppTextStyles.bodyS.copyWith(
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 ],
               ),

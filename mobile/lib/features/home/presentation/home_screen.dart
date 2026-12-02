@@ -11,6 +11,7 @@ import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../analytics/data/analytics_providers.dart';
 import '../../analytics/domain/analytics_models.dart';
+import '../../auth/presentation/auth_controller.dart';
 import 'home_widgets.dart';
 
 /// "Ana Sayfa" (Figma "01 · Ana Sayfa"). The order is fixed (spec 11.1): spending at the top,
@@ -70,6 +71,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
           children: [
             HomeHeader(
+              name: ref.watch(authProvider).user?.displayName,
               month: month,
               onPickMonth: _pickMonth,
               onBell: _showAttention,

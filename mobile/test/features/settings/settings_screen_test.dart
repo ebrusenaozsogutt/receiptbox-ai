@@ -36,6 +36,73 @@ void main() {
     expect(find.text('Hesabı sil'), findsOneWidget);
   });
 
+  group('"Adın"', () {
+    testWidgets('shows the name, can change it and remove it', (tester) async {
+      final app = await TestApp.signedIn();
+      app.api.serverDisplayName = 'Ebru';
+      await _openSettings(tester, app: app);
+      expect(find.text('Ebru'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('display_name_tile')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('display_name_field')),
+        'Ayşe',
+      );
+      await tester.tap(find.byKey(const Key('display_name_save')));
+      await tester.pumpAndSettle();
+      expect(app.api.serverDisplayName, 'Ayşe');
+      expect(find.text('Ayşe'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('display_name_tile')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('display_name_field')), '  ');
+      await tester.tap(find.byKey(const Key('display_name_save')));
+      await tester.pumpAndSettle();
+      expect(app.api.serverDisplayName, isNull);
+      expect(find.text('Eklemek için dokun (isteğe bağlı)'), findsOneWidget);
+    });
+
+    testWidgets('cancelling changes nothing', (tester) async {
+      final app = await TestApp.signedIn();
+      app.api.serverDisplayName = 'Ebru';
+      await _openSettings(tester, app: app);
+
+      await tester.tap(find.byKey(const Key('display_name_tile')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('display_name_field')),
+        'Başka',
+      );
+      await tester.tap(find.byKey(const Key('display_name_cancel')));
+      await tester.pumpAndSettle();
+
+      expect(app.api.setDisplayNameCalls, 0);
+      expect(find.text('Ebru'), findsOneWidget);
+    });
+
+    testWidgets('a server refusal is shown in Turkish and the name stays', (
+      tester,
+    ) async {
+      final app = await TestApp.signedIn();
+      app.api.serverDisplayName = 'Ebru';
+      app.api.setDisplayNameError = apiError(
+        'INVALID_DISPLAY_NAME',
+        status: 422,
+      );
+      await _openSettings(tester, app: app);
+
+      await tester.tap(find.byKey(const Key('display_name_tile')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('display_name_field')), 'X');
+      await tester.tap(find.byKey(const Key('display_name_save')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Adın en fazla 40 karakter olabilir.'), findsOneWidget);
+      expect(find.text('Ebru'), findsOneWidget);
+    });
+  });
+
   group('"Fiş görsellerini sakla"', () {
     testWidgets('is ON by default (receipt photos are warranty proof)', (
       tester,

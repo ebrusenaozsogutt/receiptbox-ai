@@ -81,6 +81,8 @@ void main() {
       await _openApp(tester, app);
       expect(find.text('Hesap oluştur'), findsOneWidget);
 
+      // The register form is taller since the optional name field: scroll to the link first.
+      await tester.ensureVisible(find.text('Zaten hesabın var mı? Giriş yap'));
       await tester.tap(find.text('Zaten hesabın var mı? Giriş yap'));
       await tester.pumpAndSettle();
       expect(find.text('Giriş yap'), findsWidgets);
