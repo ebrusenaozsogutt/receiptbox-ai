@@ -155,7 +155,7 @@ class CaptureException implements Exception {
   String get message => switch (failure) {
     CaptureFailure.noTextFound => 'Görüntüde okunabilir yazı bulunamadı. Daha net ve iyi aydınlatılmış bir görüntü dene.',
     CaptureFailure.unsupportedFile =>
-      'Bu dosya okunamadı. Fotoğraf (JPG, PNG) veya PDF seçmelisin.',
+      'Bu dosya okunamadı. Fotoğraf (JPG, PNG, HEIC) veya PDF seçmelisin.',
     CaptureFailure.readFailed =>
       'Görüntü okunurken bir sorun oluştu. Tekrar dene.',
   };

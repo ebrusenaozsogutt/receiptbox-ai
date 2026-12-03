@@ -44,6 +44,7 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
   4. **Optional first name** (migration 0010, `PATCH /me`, register field, Ayarlar > Adın, "Merhaba, <ad>"), privacy notes updated (spec 15.2, consent screen). It reverses the "no name stored" part of P-083 (P-109).
 - Tests: backend **1515** (was 1481), Flutter **735** (was 718), harness 44; the new ones cover the recapture rules, the resume banner and review, the date/time formats (synthetic copies of the real formats, no real data), minus-sign discounts, the low-resolution hint, and the display name (API, register, Ayarlar, Home, "never in the AI layer").
 - Same day, after the owner's first try: an unread date is no longer pre-filled with today; the field asks the user to pick it and Kaydet waits (P-110). Home shows the selected month (December): the owner's purchases are dated July - September, so they appear under those months, not as a Home bug.
+- 2026-12-03: the full-size receipt photos are iPhone HEIC, which the Dart decoder cannot read ("Bu dosya okunamadı" for all of them); HEIC now goes through the phone's own decoder (P-111). Not yet confirmed on the emulator with a real HEIC (unit tests use a fake decoder).
 - Known gaps / next:
   - A real phone photo (full resolution) has not been tried yet: the emulator's 576x1024 images exaggerate the OCR problems. Please try a few real phone photos.
   - Quantity lines (`2 X 12,50`) and `%10` VAT: no failing example in the dev split yet, so no change (send one if you see it).

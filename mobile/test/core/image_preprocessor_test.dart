@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,73 @@ Uint8List jpeg(int width, int height, {int? exifOrientation}) {
 }
 
 void main() {
+  // Real-data finding 2026-12-03: iPhone photos are HEIC, which the Dart decoder cannot read.
+  group('a format only the phone can decode (HEIC)', () {
+    late Directory dir;
+    setUp(() async => dir = await Directory.systemTemp.createTemp('prep_test'));
+    tearDown(() async => dir.delete(recursive: true));
+
+    Future<File> heicLike() async => File('${dir.path}/IMG_0001.HEIC')
+      ..writeAsBytesSync([
+        0,
+        0,
+        0,
+        40,
+        0x66,
+        0x74,
+        0x79,
+        0x70,
+        0x68,
+        0x65,
+        0x69,
+        0x63,
+      ]);
+
+    test('goes to the phone decoder and comes out as a resized JPEG', () async {
+      var asked = 0;
+      final preprocessor = ImagePreprocessor(
+        fallbackDecoder: (bytes) async {
+          asked++;
+          return (rgba: Uint8List(3000 * 1500 * 4), width: 3000, height: 1500);
+        },
+      );
+
+      final result = await preprocessor.prepareWithSize(await heicLike(), dir);
+
+      expect(asked, 1);
+      expect(result.longEdge, 2000);
+      final out = img.decodeJpg(result.file.readAsBytesSync())!;
+      expect((out.width, out.height), (2000, 1000));
+    });
+
+    test('is still refused when the phone cannot read it either', () async {
+      final preprocessor = ImagePreprocessor(
+        fallbackDecoder: (_) async => null,
+      );
+
+      await expectLater(
+        preprocessor.prepareWithSize(await heicLike(), dir),
+        throwsA(isA<UnsupportedImageException>()),
+      );
+    });
+
+    test('a JPEG never asks the phone decoder', () async {
+      var asked = 0;
+      final preprocessor = ImagePreprocessor(
+        fallbackDecoder: (_) async {
+          asked++;
+          return null;
+        },
+      );
+      final file = File('${dir.path}/a.jpg')..writeAsBytesSync(jpeg(800, 600));
+
+      final result = await preprocessor.prepareWithSize(file, dir);
+
+      expect(asked, 0);
+      expect(result.longEdge, 800);
+    });
+  });
+
   // Real-data finding 2026-12-02: 576x1024 photos made the text reader confuse digits.
   test('the long edge of the result is reported and small photos count as low resolution', () {
     expect(ImagePreprocessor.processWithSize(jpeg(576, 1024)).longEdge, 1024);
