@@ -106,6 +106,8 @@ class AppSizes {
   static const double receiptThumbWidth = 56;
   static const double receiptThumbHeight = 72;
   static const double categoryDot = 10;
+  static const double monthStripItem = 60; // one month in the home month strip
+  static const double monthStripHeight = 56;
   static const double fieldCheck =
       18; // green check / chevron at the end of a field
   static const double actionBarHeight = 80;

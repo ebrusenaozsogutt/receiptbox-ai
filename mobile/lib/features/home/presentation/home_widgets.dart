@@ -45,7 +45,6 @@ class HomeHeader extends StatelessWidget {
   const HomeHeader({
     super.key,
     required this.month,
-    required this.onPickMonth,
     required this.onBell,
     this.name,
   });
@@ -53,7 +52,6 @@ class HomeHeader extends StatelessWidget {
   /// The user's optional first name: "Merhaba, Ebru 👋"; without one "Merhaba 👋".
   final String? name;
   final DateTime month;
-  final VoidCallback onPickMonth;
   final VoidCallback onBell;
 
   @override
@@ -74,26 +72,10 @@ class HomeHeader extends StatelessWidget {
                 style: AppTextStyles.bodyS.copyWith(color: AppColors.textMuted),
               ),
               const SizedBox(height: AppSpacing.xxxs),
-              InkWell(
-                key: const Key('home_month_picker'),
-                onTap: onPickMonth,
-                borderRadius: AppRadius.control,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      formatMonthTr(month),
-                      key: const Key('home_month'),
-                      style: AppTextStyles.titleL,
-                    ),
-                    const SizedBox(width: AppSpacing.xxs),
-                    SvgPicture.asset(
-                      'assets/icons/home_chevron_down.svg',
-                      width: AppSizes.monthChevron,
-                      height: AppSizes.monthChevron,
-                    ),
-                  ],
-                ),
+              Text(
+                formatMonthTr(month),
+                key: const Key('home_month'),
+                style: AppTextStyles.titleL,
               ),
             ],
           ),
@@ -732,6 +714,134 @@ class _NextMonths extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The months as a strip to swipe through (owner request 2026-12-04: instead of the month sheet).
+/// The chosen month is dark and kept in the middle; tapping another month chooses it. From
+/// [first] to [last], oldest on the left.
+class MonthStrip extends StatefulWidget {
+  const MonthStrip({
+    super.key,
+    required this.selected,
+    required this.first,
+    required this.last,
+    required this.onSelected,
+  });
+
+  final DateTime selected;
+  final DateTime first;
+  final DateTime last;
+  final ValueChanged<DateTime> onSelected;
+
+  @override
+  State<MonthStrip> createState() => _MonthStripState();
+}
+
+class _MonthStripState extends State<MonthStrip> {
+  final _controller = ScrollController();
+
+  int get _count =>
+      (widget.last.year - widget.first.year) * 12 +
+      widget.last.month -
+      widget.first.month +
+      1;
+
+  DateTime _monthAt(int index) =>
+      DateTime(widget.first.year, widget.first.month + index);
+
+  int _indexOf(DateTime month) =>
+      (month.year - widget.first.year) * 12 + month.month - widget.first.month;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _center(animate: false),
+    );
+  }
+
+  @override
+  void didUpdateWidget(MonthStrip old) {
+    super.didUpdateWidget(old);
+    if (!isSameMonth(old.selected, widget.selected)) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _center(animate: true),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _center({required bool animate}) {
+    if (!mounted || !_controller.hasClients) return;
+    final position = _controller.position;
+    final target =
+        (_indexOf(widget.selected) * AppSizes.monthStripItem -
+                (position.viewportDimension - AppSizes.monthStripItem) / 2)
+            .clamp(0.0, position.maxScrollExtent);
+    if (animate) {
+      _controller.animateTo(
+        target,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    } else {
+      _controller.jumpTo(target);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: AppSizes.monthStripHeight,
+      child: ListView.builder(
+        key: const Key('home_month_strip'),
+        controller: _controller,
+        scrollDirection: Axis.horizontal,
+        itemExtent: AppSizes.monthStripItem,
+        itemCount: _count,
+        itemBuilder: (context, index) {
+          final month = _monthAt(index);
+          final selected = isSameMonth(month, widget.selected);
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+            child: Material(
+              color: selected ? AppColors.primary : AppColors.surface,
+              borderRadius: AppRadius.control,
+              child: InkWell(
+                key: Key('month_${monthToApi(month)}'),
+                borderRadius: AppRadius.control,
+                onTap: selected ? null : () => widget.onSelected(month),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      formatMonthShortTr(month),
+                      style: AppTextStyles.label.copyWith(
+                        color: selected ? AppColors.onPrimary : AppColors.text,
+                      ),
+                    ),
+                    Text(
+                      '${month.year}',
+                      style: AppTextStyles.caption.copyWith(
+                        color: selected
+                            ? AppColors.onPrimary
+                            : AppColors.textSubtle,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

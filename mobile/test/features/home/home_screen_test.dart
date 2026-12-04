@@ -223,21 +223,29 @@ void main() {
       expect(find.text('Teknoloji · 2/6'), findsOneWidget);
       expect(find.text('Ev & Yaşam · 5/12 · tahmini'), findsOneWidget);
       expect(find.text('Önümüzdeki aylar'), findsOneWidget);
-      for (final month in ['Kas', 'Ara', 'Oca', 'Şub', 'Mar', 'Nis']) {
-        expect(find.text(month), findsOneWidget);
+      final months = ['Kas', 'Ara', 'Oca', 'Şub', 'Mar', 'Nis'];
+      for (var i = 0; i < months.length; i++) {
+        // inside the chart (the month strip above shows the same short names)
+        expect(
+          find.descendant(
+            of: find.byKey(Key('home_chart_bar_$i')),
+            matching: find.text(months[i]),
+          ),
+          findsOneWidget,
+        );
       }
       // the spending total is the backend's spending view: payments are not added to it
       expect(find.text('18.720,00 TL'), findsOneWidget);
     });
 
-    testWidgets('the month picker switches months', (tester) async {
+    // Owner request 2026-12-04: a strip of months to swipe through instead of the month sheet.
+    testWidgets('tapping a month in the strip switches months', (tester) async {
       final app = await _openHome(
         tester,
         seed: (app) => app.analytics.homes[october] = emptyHome(october),
       );
+      expect(find.byKey(const Key('home_month_strip')), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('home_month_picker')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('month_2026-10')));
       await tester.pumpAndSettle();
 
@@ -250,21 +258,27 @@ void main() {
       expect(app.analytics.homeCalls.last, october);
     });
 
-    testWidgets('months after next year are not offered', (tester) async {
-      await _openHome(tester);
-      await tester.tap(find.byKey(const Key('home_month_picker')));
+    testWidgets('the strip can be swiped to earlier months', (tester) async {
+      final app = await _openHome(tester);
+      final strip = find.byKey(const Key('home_month_strip'));
+
+      await tester.drag(strip, const Offset(600, 0));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('month_next_year')));
+      await tester.tap(find.byKey(const Key('month_2026-03')));
       await tester.pumpAndSettle();
 
-      final next = tester.widget<IconButton>(
-        find.byKey(const Key('month_next_year')),
-      );
-      expect(next.onPressed, isNull); // 2027 is the last year
-      final december = tester.widget<ChoiceChip>(
-        find.byKey(const Key('month_2027-12')),
-      );
-      expect(december.onSelected, isNull); // after November 2027
+      expect(app.analytics.homeCalls.last, DateTime(2026, 3));
+    });
+
+    testWidgets('the strip ends one year after this month', (tester) async {
+      await _openHome(tester);
+      final strip = find.byKey(const Key('home_month_strip'));
+
+      await tester.drag(strip, const Offset(-3000, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('month_2027-11')), findsOneWidget);
+      expect(find.byKey(const Key('month_2027-12')), findsNothing);
     });
 
     testWidgets('"Tümü" opens the analytics screen', (tester) async {

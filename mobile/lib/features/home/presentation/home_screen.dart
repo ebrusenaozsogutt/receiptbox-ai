@@ -3,10 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/networking/api_error.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
-import '../../../core/theme/app_text_styles.dart';
-import '../../../core/utils/date_format.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../analytics/data/analytics_providers.dart';
@@ -26,20 +23,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _attentionKey = GlobalKey();
-
-  Future<void> _pickMonth() async {
-    final current = ref.read(homeMonthProvider);
-    final now = ref.read(analyticsClockProvider)();
-    final picked = await showModalBottomSheet<DateTime>(
-      context: context,
-      useRootNavigator: true,
-      builder: (_) => MonthPickerSheet(
-        selected: current,
-        latest: DateTime(now.year, now.month + 12),
-      ),
-    );
-    if (picked != null) ref.read(homeMonthProvider.notifier).set(picked);
-  }
 
   /// The bell: notifications arrive with P13; until then it shows what needs attention.
   void _showAttention() {
@@ -73,10 +56,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             HomeHeader(
               name: ref.watch(authProvider).user?.displayName,
               month: month,
-              onPickMonth: _pickMonth,
               onBell: _showAttention,
             ),
-            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacing.m),
+            MonthStrip(
+              selected: month,
+              first: DateTime(today.year - 2, today.month),
+              last: DateTime(today.year, today.month + 12),
+              onSelected: ref.read(homeMonthProvider.notifier).set,
+            ),
+            const SizedBox(height: AppSpacing.l),
             ...home.when(
               loading: () => const [
                 SizedBox(
@@ -124,102 +113,4 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           context.push('/transactions/${payment.transactionId}'),
     ),
   ];
-}
-
-/// Pick a month: a year with its twelve months (no month after [latest]).
-class MonthPickerSheet extends StatefulWidget {
-  const MonthPickerSheet({
-    super.key,
-    required this.selected,
-    required this.latest,
-  });
-
-  final DateTime selected;
-  final DateTime latest;
-
-  @override
-  State<MonthPickerSheet> createState() => _MonthPickerSheetState();
-}
-
-class _MonthPickerSheetState extends State<MonthPickerSheet> {
-  late int _year = widget.selected.year;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.screenH),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  key: const Key('month_previous_year'),
-                  tooltip: 'Önceki yıl',
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: () => setState(() => _year--),
-                ),
-                Expanded(
-                  child: Text(
-                    '$_year',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.titleM,
-                  ),
-                ),
-                IconButton(
-                  key: const Key('month_next_year'),
-                  tooltip: 'Sonraki yıl',
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: _year < widget.latest.year
-                      ? () => setState(() => _year++)
-                      : null,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.m),
-            Wrap(
-              spacing: AppSpacing.s,
-              runSpacing: AppSpacing.s,
-              alignment: WrapAlignment.center,
-              children: [
-                for (var m = 1; m <= 12; m++)
-                  _MonthChip(
-                    month: DateTime(_year, m),
-                    selected: isSameMonth(DateTime(_year, m), widget.selected),
-                    enabled: !DateTime(_year, m).isAfter(widget.latest),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MonthChip extends StatelessWidget {
-  const _MonthChip({
-    required this.month,
-    required this.selected,
-    required this.enabled,
-  });
-
-  final DateTime month;
-  final bool selected;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    return ChoiceChip(
-      key: Key('month_${monthToApi(month)}'),
-      label: Text(formatMonthShortTr(month)),
-      selected: selected,
-      selectedColor: AppColors.primarySoft,
-      labelStyle: AppTextStyles.label.copyWith(
-        color: selected ? AppColors.primary : AppColors.text,
-      ),
-      onSelected: enabled ? (_) => Navigator.of(context).pop(month) : null,
-    );
-  }
 }

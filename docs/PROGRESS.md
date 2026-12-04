@@ -36,6 +36,16 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-04 — Fixes from 39 real receipts; analytics and home month changes
+- Analysed the owner's 39 receipts (13 dev / 26 test by the E1 merchant split): model answers vs what she saved. Decisions P-112 – P-115.
+  - **Amounts**: OCR spaces and letters inside amounts (`57. 50`, `385, O0`, `5.800.00`) are read; items listed before VAT match the total with the KDV amount. Prompt `receipt_extract.v3` (discount on a product line, VAT, quantities). The test-split part is disclosed in P-112.
+  - **Quantity and unit price** were dropped by the review screen (every line saved as one piece); now shown ("3,349 × 49,99 TL") and saved.
+  - **Analytics**: ‹ › to earlier weeks / months / years; a bar chart of the period's days, weeks or months (`group_by=day` in the backend).
+  - **Home**: a swipeable month strip instead of the month sheet.
+- Replayed on the 13 dev receipts: the KOSKİ totals are now HIGH; nothing got worse.
+- Tests: backend **1525**, Flutter **748**, harness 44 (ruff, flutter analyze clean).
+- Known gaps: discounts and KDV were built from the owner's description (no dev receipt showed them); a date the OCR destroyed stays empty; quantity lines are not editable on the review screen (only shown).
+
 ### 2026-12-02 — Fixes from the owner's first real receipts (P15 follow-up)
 - Found with systematic debugging on the real account (backend logs, DB rows, adb logcat, stored photos); decisions P-106 – P-109.
   1. **"The app jumped back, no purchases, no images."** No crash: an APK reinstall at 11:31:33 force-stopped the app during the first review; nothing had been confirmed yet, so Harcamalar was correctly empty (the later purchases and their photos are intact). Real defects fixed: an interrupted review could not be reopened (now a "Tamamlanmamış fiş" banner rebuilds it from the stored reading; no photo after a resume), and the same receipt could be saved twice (a pending copy is replaced by the new capture; a saved copy gives a warning, `duplicate_of_transaction_id`).
