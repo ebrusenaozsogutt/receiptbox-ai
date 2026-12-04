@@ -8,6 +8,7 @@ import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/review_badge.dart';
+import '../../../transactions/domain/purchase_models.dart';
 import '../../../transactions/domain/spending_category.dart';
 import '../../domain/review_form.dart';
 
@@ -69,7 +70,9 @@ class ReviewFieldBox extends StatelessWidget {
           borderRadius: AppRadius.control,
           child: Container(
             constraints: const BoxConstraints(minHeight: AppSizes.inputHeight),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.inputGap),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.inputGap,
+            ),
             decoration: BoxDecoration(
               color: flagged ? AppColors.warningSoft : AppColors.surface,
               borderRadius: AppRadius.control,
@@ -149,7 +152,9 @@ class _BoxTextInputState extends State<BoxTextInput> {
               focusedErrorBorder: InputBorder.none,
               contentPadding: EdgeInsets.zero,
               hintText: widget.hint,
-              hintStyle: AppTextStyles.body.copyWith(color: AppColors.textSubtle),
+              hintStyle: AppTextStyles.body.copyWith(
+                color: AppColors.textSubtle,
+              ),
             ),
           ),
         ),
@@ -269,15 +274,16 @@ class FullImageDialog extends StatelessWidget {
       backgroundColor: AppColors.cameraBackground,
       child: Stack(
         children: [
-          Positioned.fill(
-            child: InteractiveViewer(child: Image.file(file)),
-          ),
+          Positioned.fill(child: InteractiveViewer(child: Image.file(file))),
           SafeArea(
             child: Align(
               alignment: Alignment.topRight,
               child: IconButton(
                 tooltip: 'Kapat',
-                icon: const Icon(Icons.close, color: AppColors.cameraForeground),
+                icon: const Icon(
+                  Icons.close,
+                  color: AppColors.cameraForeground,
+                ),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ),
@@ -422,7 +428,8 @@ Future<CategoryChoice?> pickCategoryFilter(
             trailing: current == null
                 ? const Icon(Icons.check, color: AppColors.primary)
                 : null,
-            onTap: () => Navigator.of(sheetContext).pop(const CategoryChoice(null)),
+            onTap: () =>
+                Navigator.of(sheetContext).pop(const CategoryChoice(null)),
           ),
           for (final category in SpendingCategory.values)
             ListTile(
@@ -433,7 +440,8 @@ Future<CategoryChoice?> pickCategoryFilter(
               trailing: category == current
                   ? const Icon(Icons.check, color: AppColors.primary)
                   : null,
-              onTap: () => Navigator.of(sheetContext).pop(CategoryChoice(category)),
+              onTap: () =>
+                  Navigator.of(sheetContext).pop(CategoryChoice(category)),
             ),
         ],
       ),
@@ -505,7 +513,10 @@ class _ItemsCardState extends State<ItemsCard> {
                   onTap: () => setState(() => _expanded = !_expanded),
                   child: Row(
                     children: [
-                      Text('Kalemler (${lines.length})', style: AppTextStyles.titleS),
+                      Text(
+                        'Kalemler (${lines.length})',
+                        style: AppTextStyles.titleS,
+                      ),
                       const SizedBox(width: AppSpacing.xs),
                       Icon(
                         _expanded ? Icons.expand_less : Icons.expand_more,
@@ -536,7 +547,9 @@ class _ItemsCardState extends State<ItemsCard> {
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
                 child: Text(
                   'Kalem okunamadı.',
-                  style: AppTextStyles.bodyS.copyWith(color: AppColors.textMuted),
+                  style: AppTextStyles.bodyS.copyWith(
+                    color: AppColors.textMuted,
+                  ),
                 ),
               ),
             for (var i = 0; i < lines.length; i++)
@@ -544,10 +557,8 @@ class _ItemsCardState extends State<ItemsCard> {
             if (_editing)
               TextButton.icon(
                 key: const Key('items_add'),
-                onPressed: () => widget.onChanged([
-                  ...lines,
-                  const EditableLine(name: ''),
-                ]),
+                onPressed: () =>
+                    widget.onChanged([...lines, const EditableLine(name: '')]),
                 icon: const Icon(Icons.add),
                 label: const Text('Kalem ekle'),
               ),
@@ -566,9 +577,17 @@ class _ItemsCardState extends State<ItemsCard> {
       ),
       child: Row(
         children: [
-          Expanded(child: Text(line.name, style: AppTextStyles.body)),
+          Expanded(
+            child: LineNameWithQuantity(
+              name: line.name,
+              quantity: lineQuantityLabel(line.quantity, line.unitPriceMinor),
+            ),
+          ),
           if (line.totalMinor != null)
-            Text(formatMoneyTl(line.totalMinor!), style: AppTextStyles.bodyStrong),
+            Text(
+              formatMoneyTl(line.totalMinor!),
+              style: AppTextStyles.bodyStrong,
+            ),
         ],
       ),
     );
@@ -597,7 +616,9 @@ class _ItemsCardState extends State<ItemsCard> {
                   ? ''
                   : formatMoneyMinor(line.totalMinor!),
               style: AppTextStyles.body,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(hintText: 'Tutar'),
               onChanged: (value) => _replace(
                 index,
@@ -609,7 +630,8 @@ class _ItemsCardState extends State<ItemsCard> {
             key: ValueKey('line_remove_$index'),
             tooltip: 'Kalemi sil',
             icon: const Icon(Icons.delete_outline, color: AppColors.danger),
-            onPressed: () => widget.onChanged([...widget.lines]..removeAt(index)),
+            onPressed: () =>
+                widget.onChanged([...widget.lines]..removeAt(index)),
           ),
         ],
       ),
@@ -640,7 +662,10 @@ class _ItemsCardState extends State<ItemsCard> {
           ),
           const SizedBox(width: AppSpacing.s),
           Expanded(
-            child: Text(text, style: AppTextStyles.bodyS.copyWith(color: color)),
+            child: Text(
+              text,
+              style: AppTextStyles.bodyS.copyWith(color: color),
+            ),
           ),
         ],
       ),
@@ -650,5 +675,28 @@ class _ItemsCardState extends State<ItemsCard> {
   String _difference() {
     final sum = widget.lines.fold<int>(0, (s, l) => s + (l.totalMinor ?? 0));
     return formatMoneyTl((sum - widget.totalMinor!).abs());
+  }
+}
+
+/// A receipt line's name with its quantity under it ("3,349 × 49,99 TL") when there is one.
+class LineNameWithQuantity extends StatelessWidget {
+  const LineNameWithQuantity({super.key, required this.name, this.quantity});
+
+  final String name;
+  final String? quantity;
+
+  @override
+  Widget build(BuildContext context) {
+    if (quantity == null) return Text(name, style: AppTextStyles.body);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(name, style: AppTextStyles.body),
+        Text(
+          quantity!,
+          style: AppTextStyles.bodyS.copyWith(color: AppColors.textMuted),
+        ),
+      ],
+    );
   }
 }

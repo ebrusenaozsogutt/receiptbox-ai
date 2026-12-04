@@ -95,13 +95,55 @@ _TIME_IN_TEXT = re.compile(
 _WORD_SPLIT = re.compile(r"[^A-Z0-9]+")
 
 
+# OCR noise inside amounts (real-data findings 2026-12-04): a space after the decimal separator
+# ("57. 50", "*55, 31"), a letter read for a digit in the decimals ("1013, S0", "385, O0") and a
+# dot used for both thousands and decimals ("5.800.00"). Only O/o -> 0 and S/s -> 5 are repaired,
+# and only right next to a digit or a separator, so words are never touched.
+_NOISY_AMOUNT = re.compile(r"(?<![\dA-Za-z])\d[\d.,]*[.,]\s?[\dOoSs]{2}(?![\dA-Za-z])")
+_OCR_DIGITS = str.maketrans({"O": "0", "o": "0", "S": "5", "s": "5"})
+_LETTER_FOR_DIGIT = re.compile(r"(?<=[\d.,])[OoSs]+|[OoSs]+(?=[\d.,])")
+_DOT_AS_DECIMAL = re.compile(r"^([*₺]?\d{1,3}(?:\.\d{3})+)\.(\d{2})$")
+
+
+def _repair_amount(value: str) -> str:
+    text = re.sub(r"\s+", "", value)
+    text = _LETTER_FOR_DIGIT.sub(lambda m: m.group().translate(_OCR_DIGITS), text)
+    return _DOT_AS_DECIMAL.sub(lambda m: f"{m.group(1)},{m.group(2)}", text)
+
+
+def parse_amount(value: str) -> int:
+    """`parse_money_to_minor`, then once more after repairing OCR noise. Raises
+    `MoneyParseError` when neither works. Nothing is computed: only characters are mapped."""
+    try:
+        return parse_money_to_minor(value)
+    except MoneyParseError:
+        if not any(char.isdigit() for char in value):
+            raise
+        repaired = _repair_amount(value)
+        if repaired == value:
+            raise
+        return parse_money_to_minor(repaired)
+
+
 def _money_values_in(text: str) -> set[int]:
     found: set[int] = set()
-    for token in _MONEY_TOKEN.findall(text):
+    tokens = _MONEY_TOKEN.findall(text) + _NOISY_AMOUNT.findall(text)
+    for token in tokens:
         try:
-            found.add(parse_money_to_minor(token))
+            found.add(parse_amount(token))
         except MoneyParseError:
             continue
+    return found
+
+
+def _vat_amounts_in(text: str) -> set[int]:
+    """Amounts printed on lines that mention KDV (VAT): candidates for "the items are listed
+    before VAT". Column layouts put the labels and the values in any order, so every amount of
+    such a line is a candidate."""
+    found: set[int] = set()
+    for line in text.splitlines():
+        if "KDV" in fold(line):
+            found |= _money_values_in(line)
     return found
 
 
@@ -182,7 +224,7 @@ def validate_receipt(raw: RawReceiptExtraction, masked_text: str, today: date) -
         confidence["total"] = Confidence.LOW
     else:
         try:
-            total_minor = parse_money_to_minor(raw.total)
+            total_minor = parse_amount(raw.total)
         except MoneyParseError:
             issues.append("total_unparseable")
             confidence["total"] = Confidence.LOW
@@ -197,7 +239,9 @@ def validate_receipt(raw: RawReceiptExtraction, masked_text: str, today: date) -
 
     # --- items ---------------------------------------------------------------------------------
     items, discount_minor = _parse_items(raw, issues)
-    confidence["items"] = rate_items(items, discount_minor, total_minor, issues)
+    confidence["items"] = rate_items(
+        items, discount_minor, total_minor, issues, vat_amounts=_vat_amounts_in(masked_text)
+    )
 
     # --- date ----------------------------------------------------------------------------------
     parsed_date = _check_date(raw.date, masked_text, today, issues)
@@ -306,7 +350,7 @@ def _money_or_none(value: str | None, issues: list[str]) -> int | None:
     if value is None or not value.strip():
         return None
     try:
-        return parse_money_to_minor(value)
+        return parse_amount(value)
     except MoneyParseError:
         if "item_price_unparseable" not in issues:
             issues.append("item_price_unparseable")
@@ -314,8 +358,16 @@ def _money_or_none(value: str | None, issues: list[str]) -> int | None:
 
 
 def rate_items(
-    items: list[ParsedItem], discount_minor: int, total_minor: int | None, issues: list[str]
+    items: list[ParsedItem],
+    discount_minor: int,
+    total_minor: int | None,
+    issues: list[str],
+    *,
+    vat_amounts: set[int] | frozenset[int] = frozenset(),
 ) -> Confidence:
+    """Spec 5.3: the items (minus discounts) must add up to the total. Some receipts list the
+    items before VAT and add the VAT at the end: then items + one VAT amount printed on a KDV line
+    must give the total (owner report 2026-12-04, issue `items_before_vat`)."""
     if not items:
         issues.append("no_items")
         return Confidence.LOW
@@ -328,6 +380,12 @@ def rate_items(
     items_sum = sum(item.total_price_minor or 0 for item in items) - discount_minor
     tolerance = max(ITEM_SUM_TOLERANCE_MINOR, round(total_minor * ITEM_SUM_TOLERANCE_SHARE))
     if abs(items_sum - total_minor) <= tolerance:
+        return Confidence.HIGH
+    if any(
+        0 < vat < total_minor and abs(items_sum + vat - total_minor) <= tolerance
+        for vat in vat_amounts
+    ):
+        issues.append("items_before_vat")
         return Confidence.HIGH
     issues.append("items_sum_mismatch")
     return Confidence.LOW

@@ -86,7 +86,7 @@ async def test_confidence_extraction_and_prompt_version_are_saved(
         "ai_used": True,
         "provider": "fake",
         "model": "fake-fixtures",
-        "prompt_version": "receipt_extract.v2",
+        "prompt_version": "receipt_extract.v3",
     }
     assert saved["llm_output"]["items"][2]["total_price"] == "102,00"  # what the model said
 

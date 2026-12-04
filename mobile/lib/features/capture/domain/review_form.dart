@@ -10,15 +10,27 @@ enum ReviewField { merchant, date, time, total, category }
 
 /// One receipt line while the user looks at it or edits it.
 class EditableLine {
-  const EditableLine({required this.name, this.totalMinor});
+  const EditableLine({
+    required this.name,
+    this.totalMinor,
+    this.quantity,
+    this.unitPriceMinor,
+  });
 
   final String name;
   final int? totalMinor;
+
+  /// From the reading ("3.349" kg at 49,99 TL): shown under the line and saved with it. Real-data
+  /// finding 2026-12-04: they were dropped here, so every line was saved as "1 piece".
+  final String? quantity;
+  final int? unitPriceMinor;
 
   EditableLine copyWith({String? name, int? Function()? totalMinor}) =>
       EditableLine(
         name: name ?? this.name,
         totalMinor: totalMinor != null ? totalMinor() : this.totalMinor,
+        quantity: quantity,
+        unitPriceMinor: unitPriceMinor,
       );
 }
 
@@ -169,7 +181,12 @@ class ReviewForm {
       note: '',
       lines: [
         for (final line in result.lines)
-          EditableLine(name: line.name, totalMinor: line.totalMinor),
+          EditableLine(
+            name: line.name,
+            totalMinor: line.totalMinor,
+            quantity: line.quantity,
+            unitPriceMinor: line.unitPriceMinor,
+          ),
       ],
       flagged: {
         if (merchant.trim().isEmpty || unsure('merchant')) ReviewField.merchant,

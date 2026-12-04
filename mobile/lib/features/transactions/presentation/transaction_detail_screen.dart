@@ -317,7 +317,10 @@ class _DetailBody extends ConsumerWidget {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(line.name, style: AppTextStyles.body),
+                          child: LineNameWithQuantity(
+                            name: line.name,
+                            quantity: line.quantityLabel,
+                          ),
                         ),
                         if (line.totalMinor != null)
                           Text(
@@ -566,7 +569,10 @@ class _PlanCard extends ConsumerWidget {
 /// P12: the refunds of the purchase with "İade edildi", and its products ("Ürün olarak takip
 /// et" when the purchase is worth tracking).
 class _RefundsAndProductsCard extends ConsumerWidget {
-  const _RefundsAndProductsCard({required this.detail, required this.purchaseId});
+  const _RefundsAndProductsCard({
+    required this.detail,
+    required this.purchaseId,
+  });
 
   final PurchaseDetail detail;
   final String purchaseId;
@@ -591,7 +597,11 @@ class _RefundsAndProductsCard extends ConsumerWidget {
     try {
       await ref
           .read(productsApiProvider)
-          .refund(purchaseId, amountMinor: answer.amountMinor, date: answer.date);
+          .refund(
+            purchaseId,
+            amountMinor: answer.amountMinor,
+            date: answer.date,
+          );
       _refresh(ref);
       messenger.showSnackBar(
         SnackBar(
@@ -608,7 +618,10 @@ class _RefundsAndProductsCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final refunded = detail.refunds.fold<int>(0, (sum, r) => sum + r.amountMinor);
+    final refunded = detail.refunds.fold<int>(
+      0,
+      (sum, r) => sum + r.amountMinor,
+    );
     return _Card(
       child: Column(
         key: const Key('refunds_card'),
@@ -629,7 +642,9 @@ class _RefundsAndProductsCard extends ConsumerWidget {
                   ),
                   Text(
                     '-${formatMoneyTl(refund.amountMinor)}',
-                    style: AppTextStyles.bodyStrong.copyWith(color: AppColors.success),
+                    style: AppTextStyles.bodyStrong.copyWith(
+                      color: AppColors.success,
+                    ),
                   ),
                 ],
               ),

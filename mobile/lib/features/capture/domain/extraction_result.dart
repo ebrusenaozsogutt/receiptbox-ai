@@ -90,6 +90,8 @@ class ExtractionResult {
           ExtractedLine(
             name: (item as Map<String, dynamic>)['name_raw'] as String,
             totalMinor: _minor(item['total_price']),
+            quantity: item['quantity']?.toString(),
+            unitPriceMinor: _minor(item['unit_price']),
           ),
       ],
       installmentCount: extraction['installment_count'] as int?,
@@ -103,8 +105,17 @@ class ExtractionResult {
 
 /// A receipt line from the extraction (before the user edits it).
 class ExtractedLine {
-  const ExtractedLine({required this.name, required this.totalMinor});
+  const ExtractedLine({
+    required this.name,
+    required this.totalMinor,
+    this.quantity,
+    this.unitPriceMinor,
+  });
 
   final String name;
   final int? totalMinor;
+
+  /// As read from the receipt ("2", "0.425"), and the price of one unit; null when not printed.
+  final String? quantity;
+  final int? unitPriceMinor;
 }

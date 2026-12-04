@@ -263,7 +263,12 @@ class ReviewController extends _$ReviewController {
         lines: [
           for (final line in form.lines)
             if (line.name.trim().isNotEmpty)
-              LineInput(name: line.name.trim(), totalMinor: line.totalMinor),
+              LineInput(
+                name: line.name.trim(),
+                totalMinor: line.totalMinor,
+                quantity: line.quantity,
+                unitPriceMinor: line.unitPriceMinor,
+              ),
         ],
         rememberCategory: rememberCategory,
         installmentCount: form.installmentCount,

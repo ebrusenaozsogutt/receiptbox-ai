@@ -391,6 +391,65 @@ def test_a_lone_dash_is_not_a_discount() -> None:
     assert result.discount_minor == 0
 
 
+# ---- OCR noise inside amounts and items listed before VAT (2026-12-04) -------------------------
+# Formats seen on the owner's receipts, re-typed with invented shops and amounts.
+
+
+@pytest.mark.parametrize(
+    ("printed", "answer", "minor"),
+    [
+        ("FATURA TUTARI  57. 50", "57. 50", 5750),  # a space after the decimal separator
+        ("TOPLAM  *222, 73", "*222,73", 22273),
+        ("TOPLAM  1013, S0", "1013, S0", 101350),  # S read for 5
+        ("TOPLAM  385, O0", "385, O0", 38500),  # O read for 0
+        ("TOPLAM  5.800.00", "5.800.00", 580000),  # a dot as the decimal separator too
+    ],
+)
+def test_ocr_noise_inside_an_amount_is_repaired_on_both_sides(
+    printed: str, answer: str, minor: int
+) -> None:
+    text = TEXT.replace("TOPLAM         *82,40", printed)
+    result = check(raw(total=answer, items=[item("SUT 1L", answer)]), text)
+
+    assert result.total_minor == minor
+    assert result.confidence["total"] == Confidence.HIGH
+    assert result.items[0].total_price_minor == minor
+
+
+def test_letters_are_only_repaired_inside_amounts() -> None:
+    # "SOS" and "OS" next to no digit stay words; a word is never turned into an amount.
+    text = TEXT.replace("*EKMEK           12,50", "SOS OS 12,50")
+    result = check(raw(items=[item("SUT 1L", "69,90"), item("SOS OS", "12,50")]), text)
+
+    assert [i.name_raw for i in result.items] == ["SUT 1L", "SOS OS"]
+    assert result.confidence["items"] == Confidence.HIGH
+    assert check(raw(total="SO,OO")).extraction.total is None  # no digit at all: not an amount
+
+
+VAT_TEXT = """DEMO HIRDAVAT
+TARIH 14.11.2026 SAAT 18:42
+VIDA SETI                 100,00
+TOPKDV                     20,00
+TOPLAM                    120,00
+"""
+
+
+def test_items_listed_before_vat_match_the_total_with_the_vat_line() -> None:
+    result = check(raw(total="120,00", items=[item("VIDA SETI", "100,00")]), VAT_TEXT)
+
+    assert result.confidence["items"] == Confidence.HIGH
+    assert "items_before_vat" in result.issues
+    assert "items_sum_mismatch" not in result.issues
+
+
+def test_an_amount_that_is_not_on_a_kdv_line_does_not_explain_the_difference() -> None:
+    text = VAT_TEXT.replace("TOPKDV", "PARA USTU")
+    result = check(raw(total="120,00", items=[item("VIDA SETI", "100,00")]), text)
+
+    assert result.confidence["items"] == Confidence.LOW
+    assert "items_sum_mismatch" in result.issues
+
+
 # ---- time ------------------------------------------------------------------------------------
 
 

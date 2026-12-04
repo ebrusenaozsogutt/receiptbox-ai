@@ -287,6 +287,44 @@ void main() {
     expect(controller().categoryWasChanged, isFalse);
   });
 
+  test('the quantity and unit price of a line are kept and saved', () async {
+    extraction.result = const ExtractionResult(
+      observationId: 'obs-3',
+      merchant: 'MANAV',
+      date: '2026-11-14',
+      total: '222.73',
+      itemCount: 1,
+      confidence: {'merchant': 'HIGH', 'date': 'HIGH', 'total': 'HIGH'},
+      merchantMatch: 'NEW',
+      merchantName: null,
+      categoryKey: 'GROCERY',
+      categorySource: 'MERCHANT_DEFAULT',
+      aiUsed: true,
+      usedQr: false,
+      totalMinor: 22273,
+      lines: [
+        ExtractedLine(
+          name: 'HURMA',
+          totalMinor: 16742,
+          quantity: '3.349',
+          unitPriceMinor: 4999,
+        ),
+      ],
+    );
+    await controller().start(captured());
+    expect(
+      container.read(reviewControllerProvider).form!.lines.single.quantity,
+      '3.349',
+    );
+
+    await controller().save(rememberCategory: false);
+
+    final line = transactions.confirmed.single.input.lines.single;
+    expect(line.quantity, '3.349');
+    expect(line.unitPriceMinor, 4999);
+    expect(line.totalMinor, 16742);
+  });
+
   // Real-data finding 2026-12-02: the app was killed during a review and nothing could bring the
   // receipt back. The server keeps it as a pending observation; the review is rebuilt from it.
   group('an interrupted review', () {
@@ -395,7 +433,7 @@ void main() {
       expect(state.notice, isNotNull);
       controller().setMerchant('Bakkal');
       controller().setTotal(1250);
-    controller().setDate(DateTime(2026, 11, 14));
+      controller().setDate(DateTime(2026, 11, 14));
       await controller().save(rememberCategory: false);
 
       expect(transactions.confirmed, isEmpty);

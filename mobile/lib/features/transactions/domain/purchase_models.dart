@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 
+import '../../../core/utils/money_format.dart';
 import '../../installments/domain/installment_models.dart';
 import '../../products/domain/product_models.dart';
 import 'spending_category.dart';
@@ -134,17 +135,42 @@ class ReceiptLine {
     required this.name,
     required this.quantity,
     required this.totalMinor,
+    this.unitPriceMinor,
   });
 
   final String name;
   final String quantity;
   final int? totalMinor;
+  final int? unitPriceMinor;
+
+  /// "3,349 × 49,99 TL", or null for a plain single item.
+  String? get quantityLabel => lineQuantityLabel(quantity, unitPriceMinor);
 
   factory ReceiptLine.fromJson(Map<String, dynamic> json) => ReceiptLine(
     name: json['name_raw'] as String,
     quantity: '${json['quantity']}',
     totalMinor: json['total_price_minor'] as int?,
+    unitPriceMinor: json['unit_price_minor'] as int?,
   );
+}
+
+/// How a receipt line's quantity is shown: "2 × 45,00 TL", "3,349 × 49,99 TL", "3,349 adet/kg"
+/// without a unit price. Null for one piece without a unit price (nothing worth saying). The
+/// numbers are the ones printed on the receipt; nothing is multiplied here.
+String? lineQuantityLabel(String? quantity, int? unitPriceMinor) {
+  final amount = quantity == null || quantity == 'null'
+      ? null
+      : num.tryParse(quantity);
+  final isOne = amount == null || amount == 1;
+  if (isOne && unitPriceMinor == null) return null;
+  final shown = amount == null
+      ? '1'
+      : (amount == amount.roundToDouble()
+            ? amount.round().toString()
+            : quantity!.replaceFirst(RegExp(r'0+$'), '').replaceAll('.', ','));
+  return unitPriceMinor == null
+      ? '$shown adet'
+      : '$shown × ${formatMoneyTl(unitPriceMinor)}';
 }
 
 class DocumentInfo {
@@ -324,14 +350,25 @@ class PurchaseDetail {
 
 /// One line of a receipt as the user edited it.
 class LineInput {
-  const LineInput({required this.name, this.totalMinor});
+  const LineInput({
+    required this.name,
+    this.totalMinor,
+    this.quantity,
+    this.unitPriceMinor,
+  });
 
   final String name;
   final int? totalMinor;
 
+  /// As printed ("2", "0.425"): kept from the reading so it is saved too.
+  final String? quantity;
+  final int? unitPriceMinor;
+
   Map<String, dynamic> toJson() => {
     'name_raw': name,
     if (totalMinor != null) 'total_price_minor': totalMinor,
+    if (quantity != null) 'quantity': quantity,
+    if (unitPriceMinor != null) 'unit_price_minor': unitPriceMinor,
   };
 }
 
@@ -385,7 +422,11 @@ class PurchaseInput {
 
 /// P12: one refund of a purchase.
 class RefundEntry {
-  const RefundEntry({required this.id, required this.date, required this.amountMinor});
+  const RefundEntry({
+    required this.id,
+    required this.date,
+    required this.amountMinor,
+  });
 
   final String id;
   final DateTime date;
@@ -400,7 +441,11 @@ class RefundEntry {
 
 /// P12: a product made from a purchase (its id, name and status).
 class ProductBrief {
-  const ProductBrief({required this.id, required this.name, required this.status});
+  const ProductBrief({
+    required this.id,
+    required this.name,
+    required this.status,
+  });
 
   final String id;
   final String name;
