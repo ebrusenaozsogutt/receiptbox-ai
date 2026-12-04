@@ -18,7 +18,7 @@ from app.models.enums import CategoryKey
 from app.schemas.analytics import CommentaryOut, CompareOut, HomeOut, SpendingOut, YearOut
 from app.schemas.budgets import BudgetIn, BudgetsOut
 from app.schemas.errors import ErrorResponse
-from app.services.analytics import month_end
+from app.services.analytics import MAX_DAY_GROUPS, month_end
 from app.services.commentary import write_commentary
 from app.services.installment_schedule import first_of_month
 
@@ -62,13 +62,16 @@ async def spending(
     service: DashboardServiceDep,
     date_from: Annotated[date | None, Query(alias="from")] = None,
     date_to: Annotated[date | None, Query(alias="to")] = None,
-    group_by: Literal["category", "merchant", "month", "week"] = "category",
+    group_by: Literal["category", "merchant", "month", "week", "day"] = "category",
     limit: Annotated[int | None, Query(ge=1, le=100)] = None,
 ) -> SpendingOut:
-    """Net spending of a period (default: this month) by category, merchant, month or ISO week.
-    `limit` applies to categories and merchants (largest first)."""
+    """Net spending of a period (default: this month) by category, merchant, month, ISO week or
+    day (every day listed, at most 62 days). `limit` applies to categories and merchants (largest
+    first)."""
     start = date_from or first_of_month(service.today())
     end = date_to or month_end(start)
+    if group_by == "day" and (end - start).days > MAX_DAY_GROUPS:
+        raise ValidationFailedError("A day-by-day view covers at most 62 days.")
     return await service.spending(user.id, *_period(start, end), group_by, limit)
 
 

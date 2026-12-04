@@ -97,7 +97,7 @@ class GroupOut(BaseModel):
 class SpendingOut(BaseModel):
     date_from: dt.date
     date_to: dt.date
-    group_by: Literal["category", "merchant", "month", "week"]
+    group_by: Literal["category", "merchant", "month", "week", "day"]
     total_minor: int
     groups: list[GroupOut]
 

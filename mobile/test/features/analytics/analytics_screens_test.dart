@@ -130,7 +130,69 @@ void main() {
       await tester.tap(find.text('Yıl'));
       await tester.pumpAndSettle();
       expect(app.analytics.spendingCalls.last.from, DateTime(2026));
-      expect(find.byKey(const Key('analytics_months')), findsOneWidget);
+      expect(find.byKey(const Key('analytics_trend')), findsOneWidget);
+    });
+
+    // Owner request 2026-12-04: the week view showed only this week, with no way back.
+    testWidgets(
+      'the arrows go to earlier periods and back, never into the future',
+      (tester) async {
+        final app = await _open(tester, '', seed: _seed);
+        final next = find.byKey(const Key('analytics_next'));
+        expect(tester.widget<IconButton>(next).onPressed, isNull);
+
+        await tester.tap(find.byKey(const Key('analytics_prev')));
+        await tester.pumpAndSettle();
+        expect(find.text('Ekim 2026'), findsOneWidget);
+        expect(app.analytics.spendingCalls.last.from, DateTime(2026, 10));
+        expect(app.analytics.spendingCalls.last.to, DateTime(2026, 10, 31));
+
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+        expect(find.text('Kasım 2026'), findsOneWidget);
+        expect(tester.widget<IconButton>(next).onPressed, isNull);
+      },
+    );
+
+    testWidgets('another period starts again at today', (tester) async {
+      final app = await _open(tester, '', seed: _seed);
+      await tester.tap(find.byKey(const Key('analytics_prev')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Hafta'));
+      await tester.pumpAndSettle();
+
+      final week = app.analytics.spendingCalls.last;
+      expect(week.from, DateTime(2026, 11, 16));
+      expect(week.groupBy, 'day');
+    });
+
+    testWidgets('a week is drawn day by day', (tester) async {
+      await _open(
+        tester,
+        '',
+        seed: (app) {
+          _seed(app);
+          app.analytics.byTime['day'] = const SpendingGroups(
+            totalMinor: 30000,
+            groups: [
+              SpendingGroup(
+                key: '2026-11-18',
+                label: '2026-11-18',
+                totalMinor: 30000,
+              ),
+            ],
+          );
+        },
+      );
+      await tester.tap(find.text('Hafta'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Günlere göre'), findsOneWidget);
+      for (final day in ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']) {
+        expect(find.text(day), findsOneWidget);
+      }
+      expect(find.text('En yüksek: 300,00 TL'), findsOneWidget);
     });
   });
 
@@ -210,6 +272,60 @@ void main() {
 
       expect(app.analytics.deletedBudgets, [SpendingCategory.home]);
     });
+  });
+
+  test('the bars inside a week and a month', () {
+    final days = dayBars(
+      DateTime(2026, 11, 16),
+      const SpendingGroups(
+        totalMinor: 500,
+        groups: [
+          SpendingGroup(
+            key: '2026-11-22',
+            label: '2026-11-22',
+            totalMinor: 500,
+          ),
+        ],
+      ),
+    );
+    expect(days.map((d) => d.label), [
+      'Pzt',
+      'Sal',
+      'Çar',
+      'Per',
+      'Cum',
+      'Cmt',
+      'Paz',
+    ]);
+    expect(days.last.totalMinor, 500);
+
+    // December 2026 starts on a Tuesday: the first week is 1-6, the last one 28-31.
+    final weeks = weekBars(
+      DateTime(2026, 12),
+      DateTime(2026, 12, 31),
+      const SpendingGroups(
+        totalMinor: 700,
+        groups: [
+          SpendingGroup(key: '2026-W49', label: '2026-11-30', totalMinor: 700),
+        ],
+      ),
+    );
+    expect(weeks.map((w) => w.label), [
+      '1-6',
+      '7-13',
+      '14-20',
+      '21-27',
+      '28-31',
+    ]);
+    expect(weeks.first.totalMinor, 700);
+    expect(
+      shiftPeriod(AnalyticsPeriod.month, DateTime(2026, 1, 31), -1),
+      DateTime(2025, 12),
+    );
+    expect(
+      shiftPeriod(AnalyticsPeriod.week, DateTime(2026, 12, 4), -1),
+      DateTime(2026, 11, 27),
+    );
   });
 
   test('period ranges', () {

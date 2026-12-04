@@ -26,7 +26,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.enums import CategoryKey
 from app.services.installment_schedule import add_months, first_of_month
 
-GroupBy = Literal["category", "merchant", "month", "week"]
+GroupBy = Literal["category", "merchant", "month", "week", "day"]
+# A day chart covers a week or a month; a longer range is refused (the API says 422).
+MAX_DAY_GROUPS = 62
 
 # One row per amount that counts: purchases (+) and refunds (-), already moved to the day,
 # category and merchant of the purchase they refund. `:user_id` is bound in every branch.
@@ -142,8 +144,9 @@ class AnalyticsService:
     ) -> list[Group]:
         """Net spending of the period by category / merchant (largest first; groups that net to
         zero are left out), by month (every month of the period, oldest first, also empty ones) or
-        by ISO week (weeks that have spending, oldest first). With `category`, only the spending
-        of that category is grouped (P14)."""
+        by ISO week (weeks that have spending, oldest first) or by day (every day of the period,
+        oldest first, also empty ones: the analytics screen's week chart). With `category`, only
+        the spending of that category is grouped (P14)."""
         _check_user_id(user_id)
         params: dict[str, object] = {"user_id": user_id, "date_from": date_from, "date_to": date_to}
         where = "WHERE l.day BETWEEN :date_from AND :date_to"
@@ -180,6 +183,14 @@ class AnalyticsService:
                           SUM(l.amount) """
                 f"FROM lines l {join} {where} GROUP BY k, 2 ORDER BY 2"
             )
+        elif group_by == "day":
+            if (date_to - date_from).days > MAX_DAY_GROUPS:
+                raise ValueError("too many days")
+            sql = (
+                f"WITH lines AS ({_SPENDING_LINES}) "
+                "SELECT to_char(l.day, 'YYYY-MM-DD') AS k, to_char(l.day, 'YYYY-MM-DD'), "
+                f"SUM(l.amount) FROM lines l {join} {where} GROUP BY k ORDER BY k"
+            )
         else:  # pragma: no cover - guarded by the API's Literal
             raise ValueError(group_by)
         if limit is not None and group_by in ("category", "merchant"):
@@ -189,6 +200,8 @@ class AnalyticsService:
         groups = [Group(str(key), str(label), int(total)) for key, label, total in rows]
         if group_by == "month":
             return _fill_months(groups, date_from, date_to)
+        if group_by == "day":
+            return _fill_days(groups, date_from, date_to)
         return groups
 
     # ---- payments-due view ----------------------------------------------------------------------
@@ -257,6 +270,13 @@ class AnalyticsService:
         start = first_of_month(month)
         groups = await self.spending_by(user_id, start, month_end(start), "category")
         return {CategoryKey(g.key): g.total_minor for g in groups}
+
+
+def _fill_days(groups: list[Group], date_from: date, date_to: date) -> list[Group]:
+    found = {g.key: g.total_minor for g in groups}
+    days = (date_to - date_from).days + 1
+    keys = [(date_from + timedelta(days=offset)).isoformat() for offset in range(days)]
+    return [Group(key, key, found.get(key, 0)) for key in keys]
 
 
 def _fill_months(groups: list[Group], date_from: date, date_to: date) -> list[Group]:

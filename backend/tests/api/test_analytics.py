@@ -237,6 +237,35 @@ async def test_invalid_budgets_and_months_are_422(api_client: AsyncClient) -> No
         headers=user.headers,
     )
     assert backwards.status_code == 422
+    too_long = await api_client.get(
+        "/api/v1/analytics/spending",
+        params={"from": "2026-01-01", "to": "2026-06-30", "group_by": "day"},
+        headers=user.headers,
+    )
+    assert too_long.status_code == 422
+
+
+async def test_spending_by_day_lists_every_day_of_the_week(api_client: AsyncClient) -> None:
+    user = await new_account(api_client)
+    monday = date.fromisoformat(day_in(add_months(this_month(), -1), 10))
+    monday = date.fromordinal(monday.toordinal() - monday.weekday())
+    wednesday = date.fromordinal(monday.toordinal() + 2)
+    await buy(api_client, user, 40_000, merchant="Migros", day=wednesday.isoformat())
+
+    body = (
+        await api_client.get(
+            "/api/v1/analytics/spending",
+            params={
+                "from": monday.isoformat(),
+                "to": date.fromordinal(monday.toordinal() + 6).isoformat(),
+                "group_by": "day",
+            },
+            headers=user.headers,
+        )
+    ).json()
+
+    assert [g["key"] for g in body["groups"]][0] == monday.isoformat()
+    assert [g["total_minor"] for g in body["groups"]] == [0, 0, 40_000, 0, 0, 0, 0]
 
 
 async def test_everything_needs_a_login(api_client: AsyncClient) -> None:

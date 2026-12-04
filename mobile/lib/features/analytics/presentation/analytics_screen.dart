@@ -26,7 +26,12 @@ class AnalyticsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final period = ref.watch(analyticsPeriodControllerProvider);
+    final offset = ref.watch(analyticsOffsetProvider);
     final view = ref.watch(analyticsViewProvider);
+    final range = periodRange(
+      period,
+      shiftPeriod(period, ref.watch(analyticsClockProvider)(), offset),
+    );
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
@@ -53,7 +58,14 @@ class AnalyticsScreen extends ConsumerWidget {
                   .read(analyticsPeriodControllerProvider.notifier)
                   .set,
             ),
-            const SizedBox(height: AppSpacing.l),
+            const SizedBox(height: AppSpacing.s),
+            _PeriodNavigator(
+              label: _periodLabel(period, range.from, range.to),
+              canGoForward: offset < 0,
+              onBack: ref.read(analyticsOffsetProvider.notifier).previous,
+              onForward: ref.read(analyticsOffsetProvider.notifier).next,
+            ),
+            const SizedBox(height: AppSpacing.s),
             ...view.when(
               loading: () => const [
                 SizedBox(
@@ -79,6 +91,8 @@ class AnalyticsScreen extends ConsumerWidget {
 
   List<Widget> _body(AnalyticsView data) => [
     _TotalCard(data: data),
+    const SizedBox(height: AppSpacing.m),
+    _TrendCard(data: data),
     const SizedBox(height: AppSpacing.m),
     _ComparisonCard(data: data),
     const SizedBox(height: AppSpacing.m),
@@ -110,31 +124,15 @@ class AnalyticsScreen extends ConsumerWidget {
           ),
       ],
     ),
-    if (data.period == AnalyticsPeriod.year) ...[
-      const SizedBox(height: AppSpacing.m),
-      _GroupCard(
-        key: const Key('analytics_months'),
-        title: 'Aylar',
-        empty: '',
-        rows: [
-          for (final m in data.byMonth)
-            _BarRow(
-              label: formatMonthTr(m.month),
-              totalMinor: m.totalMinor,
-              color: AppColors.primary,
-            ),
-        ],
-      ),
-    ],
   ];
 }
 
-String _periodLabel(AnalyticsView data) => switch (data.period) {
-  AnalyticsPeriod.week =>
-    '${formatDateTr(data.from)} - ${formatDateTr(data.to)}',
-  AnalyticsPeriod.month => formatMonthTr(data.from),
-  AnalyticsPeriod.year => '${data.from.year}',
-};
+String _periodLabel(AnalyticsPeriod period, DateTime from, DateTime to) =>
+    switch (period) {
+      AnalyticsPeriod.week => '${formatDateTr(from)} - ${formatDateTr(to)}',
+      AnalyticsPeriod.month => formatMonthTr(from),
+      AnalyticsPeriod.year => '${from.year}',
+    };
 
 class _TotalCard extends StatelessWidget {
   const _TotalCard({required this.data});
@@ -148,7 +146,7 @@ class _TotalCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _periodLabel(data),
+            'Toplam harcama',
             style: AppTextStyles.label.copyWith(color: AppColors.textMuted),
           ),
           const SizedBox(height: AppSpacing.xxs),
@@ -317,6 +315,151 @@ class _GroupCard extends StatelessWidget {
               background: AppColors.surfaceAlt,
               height: AppSizes.categoryTrack,
               radius: AppRadius.track,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "‹ 1 Ara 2026 - 7 Ara 2026 ›": earlier periods with the left arrow, back towards today with
+/// the right one (there is no future).
+class _PeriodNavigator extends StatelessWidget {
+  const _PeriodNavigator({
+    required this.label,
+    required this.canGoForward,
+    required this.onBack,
+    required this.onForward,
+  });
+
+  final String label;
+  final bool canGoForward;
+  final VoidCallback onBack;
+  final VoidCallback onForward;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(
+          key: const Key('analytics_prev'),
+          tooltip: 'Önceki dönem',
+          icon: const Icon(Icons.chevron_left, color: AppColors.primary),
+          onPressed: onBack,
+        ),
+        Expanded(
+          child: Text(
+            label,
+            key: const Key('analytics_period_label'),
+            textAlign: TextAlign.center,
+            style: AppTextStyles.titleS,
+          ),
+        ),
+        IconButton(
+          key: const Key('analytics_next'),
+          tooltip: 'Sonraki dönem',
+          icon: Icon(
+            Icons.chevron_right,
+            color: canGoForward ? AppColors.primary : AppColors.textSubtle,
+          ),
+          onPressed: canGoForward ? onForward : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// The bars inside the period: the seven days of a week, the weeks of a month, the twelve months
+/// of a year. The largest bar is full height and dark; its amount is written above the chart.
+class _TrendCard extends StatelessWidget {
+  const _TrendCard({required this.data});
+
+  final AnalyticsView data;
+
+  @override
+  Widget build(BuildContext context) {
+    final bars = data.trend;
+    final largest = bars.fold<int>(
+      0,
+      (m, b) => b.totalMinor > m ? b.totalMinor : m,
+    );
+    final title = switch (data.period) {
+      AnalyticsPeriod.week => 'Günlere göre',
+      AnalyticsPeriod.month => 'Haftalara göre',
+      AnalyticsPeriod.year => 'Aylara göre',
+    };
+    return HomeCard(
+      key: const Key('analytics_trend'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(title, style: AppTextStyles.titleM)),
+              if (largest > 0)
+                Text(
+                  'En yüksek: ${formatMoneyTl(largest)}',
+                  style: AppTextStyles.bodyS.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.m),
+          SizedBox(
+            height: AppSizes.chartBarMaxHeight + AppSpacing.xs + AppSpacing.l,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < bars.length; i++)
+                  Expanded(
+                    child: Column(
+                      key: Key('analytics_trend_bar_$i'),
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Tooltip(
+                          message: formatMoneyTl(bars[i].totalMinor),
+                          child: FractionallySizedBox(
+                            widthFactor: 0.6,
+                            child: Container(
+                              height: largest <= 0
+                                  ? 0
+                                  : AppSizes.chartBarMaxHeight *
+                                        bars[i].totalMinor /
+                                        largest,
+                              decoration: BoxDecoration(
+                                color:
+                                    bars[i].totalMinor == largest && largest > 0
+                                    ? AppColors.primary
+                                    : AppColors.primarySoft,
+                                borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(AppRadius.chartBar),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          bars[i].label,
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.textSubtle,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (largest == 0) ...[
+            const SizedBox(height: AppSpacing.s),
+            Text(
+              'Bu dönemde harcama yok.',
+              style: AppTextStyles.bodyS.copyWith(color: AppColors.textMuted),
             ),
           ],
         ],

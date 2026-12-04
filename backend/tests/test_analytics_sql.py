@@ -145,6 +145,25 @@ async def test_a_user_id_that_is_not_a_uuid_is_refused(db_session: AsyncSession)
         await service.payments_due(None, date(2026, 1, 1))  # type: ignore[arg-type]
 
 
+async def test_by_day_lists_every_day_and_adds_up_to_the_total(
+    db_session: AsyncSession, data: ref.Dataset
+) -> None:
+    service = AnalyticsService(db_session)
+    for start, end in (
+        (date(2026, 1, 5), date(2026, 1, 11)),
+        (date(2026, 2, 1), date(2026, 2, 28)),
+    ):
+        days = await service.spending_by(data.user.id, start, end, "day")
+        assert [g.key for g in days] == [
+            (start + timedelta(days=n)).isoformat() for n in range((end - start).days + 1)
+        ]
+        assert sum(g.total_minor for g in days) == await service.spending_total(
+            data.user.id, start, end
+        )
+    with pytest.raises(ValueError):
+        await service.spending_by(data.user.id, date(2026, 1, 1), date(2026, 6, 30), "day")
+
+
 async def test_a_week_label_is_its_monday(db_session: AsyncSession, data: ref.Dataset) -> None:
     service = AnalyticsService(db_session)
     weeks = await service.spending_by(data.user.id, date(2026, 1, 1), date(2026, 3, 31), "week")

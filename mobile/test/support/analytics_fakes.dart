@@ -37,6 +37,9 @@ class FakeAnalyticsApi implements AnalyticsApi {
 
   SpendingGroups byCategory = const SpendingGroups(totalMinor: 0, groups: []);
   SpendingGroups byMerchant = const SpendingGroups(totalMinor: 0, groups: []);
+
+  /// The chart inside a period: 'day' (a week) and 'week' (a month).
+  Map<String, SpendingGroups> byTime = {};
   final spendingCalls = <({DateTime from, DateTime to, String groupBy})>[];
   Comparison comparison = const Comparison(
     aTotalMinor: 0,
@@ -65,7 +68,12 @@ class FakeAnalyticsApi implements AnalyticsApi {
     int? limit,
   }) async {
     spendingCalls.add((from: from, to: to, groupBy: groupBy));
-    return groupBy == 'merchant' ? byMerchant : byCategory;
+    return switch (groupBy) {
+      'merchant' => byMerchant,
+      'day' || 'week' =>
+        byTime[groupBy] ?? const SpendingGroups(totalMinor: 0, groups: []),
+      _ => byCategory,
+    };
   }
 
   @override

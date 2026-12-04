@@ -1,5 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/utils/date_format.dart';
 import '../domain/analytics_models.dart';
 import 'analytics_api.dart';
 
@@ -42,6 +43,35 @@ class AnalyticsPeriodController extends _$AnalyticsPeriodController {
   void set(AnalyticsPeriod period) => state = period;
 }
 
+/// How many periods back the screen looks (0 = this week / month / year, -1 = the one before).
+/// Choosing another period starts again at 0. There is no future: it never goes above 0.
+@riverpod
+class AnalyticsOffset extends _$AnalyticsOffset {
+  @override
+  int build() {
+    ref.watch(analyticsPeriodControllerProvider);
+    return 0;
+  }
+
+  void previous() => state = state - 1;
+
+  void next() {
+    if (state < 0) state = state + 1;
+  }
+}
+
+/// The range the analytics screen shows.
+({DateTime from, DateTime to, DateTime previousFrom, DateTime previousTo})
+_selectedRange(Ref ref) {
+  final period = ref.watch(analyticsPeriodControllerProvider);
+  final day = shiftPeriod(
+    period,
+    ref.watch(analyticsClockProvider)(),
+    ref.watch(analyticsOffsetProvider),
+  );
+  return periodRange(period, day);
+}
+
 /// Everything the analytics screen shows for the chosen period (the AI commentary is loaded on
 /// its own: it is optional and may be slow).
 class AnalyticsView {
@@ -52,7 +82,7 @@ class AnalyticsView {
     required this.byCategory,
     required this.topMerchants,
     required this.comparison,
-    required this.byMonth,
+    required this.trend,
   });
 
   final AnalyticsPeriod period;
@@ -62,15 +92,15 @@ class AnalyticsView {
   final SpendingGroups topMerchants;
   final Comparison comparison;
 
-  /// Only for the year: the twelve months.
-  final List<MonthTotal> byMonth;
+  /// The bars inside the period: days of the week, weeks of the month, months of the year.
+  final List<TrendBar> trend;
 }
 
 @riverpod
 Future<AnalyticsView> analyticsView(Ref ref) async {
   final period = ref.watch(analyticsPeriodControllerProvider);
   final api = ref.watch(analyticsApiProvider);
-  final range = periodRange(period, ref.watch(analyticsClockProvider)());
+  final range = _selectedRange(ref);
   final results = await Future.wait([
     api.spending(from: range.from, to: range.to, groupBy: 'category'),
     api.spending(
@@ -85,7 +115,19 @@ Future<AnalyticsView> analyticsView(Ref ref) async {
       bFrom: range.previousFrom,
       bTo: range.previousTo,
     ),
-    if (period == AnalyticsPeriod.year) api.year(range.from.year),
+    switch (period) {
+      AnalyticsPeriod.week => api.spending(
+        from: range.from,
+        to: range.to,
+        groupBy: 'day',
+      ),
+      AnalyticsPeriod.month => api.spending(
+        from: range.from,
+        to: range.to,
+        groupBy: 'week',
+      ),
+      AnalyticsPeriod.year => api.year(range.from.year),
+    },
   ]);
   return AnalyticsView(
     period: period,
@@ -94,9 +136,21 @@ Future<AnalyticsView> analyticsView(Ref ref) async {
     byCategory: results[0] as SpendingGroups,
     topMerchants: results[1] as SpendingGroups,
     comparison: results[2] as Comparison,
-    byMonth: period == AnalyticsPeriod.year
-        ? (results[3] as YearSummary).byMonth
-        : const [],
+    trend: switch (period) {
+      AnalyticsPeriod.week => dayBars(range.from, results[3] as SpendingGroups),
+      AnalyticsPeriod.month => weekBars(
+        range.from,
+        range.to,
+        results[3] as SpendingGroups,
+      ),
+      AnalyticsPeriod.year => [
+        for (final m in (results[3] as YearSummary).byMonth)
+          TrendBar(
+            label: formatMonthShortTr(m.month),
+            totalMinor: m.totalMinor,
+          ),
+      ],
+    },
   );
 }
 
@@ -104,8 +158,7 @@ Future<AnalyticsView> analyticsView(Ref ref) async {
 /// the screen shows nothing instead of an error.
 @riverpod
 Future<String?> comparisonCommentary(Ref ref) async {
-  final period = ref.watch(analyticsPeriodControllerProvider);
-  final range = periodRange(period, ref.watch(analyticsClockProvider)());
+  final range = _selectedRange(ref);
   try {
     return await ref
         .watch(analyticsApiProvider)

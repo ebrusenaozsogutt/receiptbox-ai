@@ -122,7 +122,10 @@ class AttentionProduct {
   final int daysLeft;
 
   factory AttentionProduct.fromJson(Map<String, dynamic> json) {
-    final parts = (json['end_date'] as String).split('-').map(int.parse).toList();
+    final parts = (json['end_date'] as String)
+        .split('-')
+        .map(int.parse)
+        .toList();
     return AttentionProduct(
       productId: json['product_id'] as String,
       name: json['name'] as String,
@@ -400,3 +403,77 @@ periodRange(AnalyticsPeriod period, DateTime day) {
       );
   }
 }
+
+/// A day [offset] periods away from [today]: 0 is this period, -1 the one before ... (the
+/// analytics screen's ‹ › arrows).
+DateTime shiftPeriod(AnalyticsPeriod period, DateTime today, int offset) =>
+    switch (period) {
+      AnalyticsPeriod.week => DateTime(
+        today.year,
+        today.month,
+        today.day + 7 * offset,
+      ),
+      AnalyticsPeriod.month => DateTime(today.year, today.month + offset),
+      AnalyticsPeriod.year => DateTime(today.year + offset),
+    };
+
+/// One bar of the chart inside a period: a day of the week, a week of the month, a month of the
+/// year.
+class TrendBar {
+  const TrendBar({required this.label, required this.totalMinor});
+
+  final String label;
+  final int totalMinor;
+}
+
+const _weekdaysTr = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+
+/// The seven days of a week (the server lists every day, also empty ones).
+List<TrendBar> dayBars(DateTime monday, SpendingGroups days) {
+  final byDay = {for (final g in days.groups) g.key: g.totalMinor};
+  return [
+    for (var i = 0; i < 7; i++)
+      TrendBar(
+        label: _weekdaysTr[i],
+        totalMinor:
+            byDay[dateKey(
+              DateTime(monday.year, monday.month, monday.day + i),
+            )] ??
+            0,
+      ),
+  ];
+}
+
+/// The weeks (Monday to Sunday) that touch a month, labelled with their days inside the month
+/// ("1-7"). The server lists only weeks with spending, keyed by their Monday.
+List<TrendBar> weekBars(
+  DateTime firstDay,
+  DateTime lastDay,
+  SpendingGroups weeks,
+) {
+  final byMonday = {for (final g in weeks.groups) g.label: g.totalMinor};
+  final bars = <TrendBar>[];
+  var monday = DateTime(
+    firstDay.year,
+    firstDay.month,
+    firstDay.day - (firstDay.weekday - 1),
+  );
+  while (!monday.isAfter(lastDay)) {
+    final sunday = DateTime(monday.year, monday.month, monday.day + 6);
+    final from = monday.isBefore(firstDay) ? firstDay : monday;
+    final to = sunday.isAfter(lastDay) ? lastDay : sunday;
+    bars.add(
+      TrendBar(
+        label: from.day == to.day ? '${from.day}' : '${from.day}-${to.day}',
+        totalMinor: byMonday[dateKey(monday)] ?? 0,
+      ),
+    );
+    monday = DateTime(monday.year, monday.month, monday.day + 7);
+  }
+  return bars;
+}
+
+/// yyyy-mm-dd, as the server writes days.
+String dateKey(DateTime day) =>
+    '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}'
+    '-${day.day.toString().padLeft(2, '0')}';
