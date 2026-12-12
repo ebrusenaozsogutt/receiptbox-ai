@@ -147,6 +147,58 @@ async def test_a_slip_with_six_installments_makes_one_spending_and_six_payments(
     assert (listing["count"], listing["sum_minor"]) == (1, SLIP_TOTAL)  # spending: once
 
 
+async def test_the_first_installment_month_can_be_chosen(
+    api_client: AsyncClient, api_app: FastAPI
+) -> None:
+    """Owner request 2026-12-12: some cards take the first installment in the purchase month."""
+    user = await new_account(api_client)
+    receipt_id = await insert_receipt(
+        api_app, user, merchant_raw="MediaMarkt", amount_minor=SLIP_TOTAL, day=SLIP_DAY, count=2
+    )
+
+    response = await confirm(
+        api_client,
+        user,
+        receipt_id,
+        date=SLIP_DAY.isoformat(),
+        time=None,
+        total_minor=SLIP_TOTAL,
+        items=[],
+        installment_count=2,
+        first_due_month="2026-11-01",
+    )
+
+    assert response.status_code == 201, response.text
+    plan = response.json()["plan"]
+    assert plan["first_due_month"] == "2026-11-01"
+    assert [p["due_month"] for p in plan["payments"]] == ["2026-11-01", "2026-12-01"]
+
+
+async def test_a_manual_installment_purchase_can_start_in_the_purchase_month(
+    api_client: AsyncClient,
+) -> None:
+    user = await new_account(api_client)
+    body = {
+        "merchant_display": "Teknosa",
+        "date": "2026-11-14",
+        "total_minor": 100_000,
+        "category_key": "TECHNOLOGY",
+        "installment_count": 2,
+        "first_due_month": "2026-11-01",
+    }
+
+    made = await api_client.post("/api/v1/transactions", json=body, headers=user.headers)
+
+    assert made.status_code == 201, made.text
+    assert made.json()["plan"]["first_due_month"] == "2026-11-01"
+    bad = await api_client.post(
+        "/api/v1/transactions",
+        json={**body, "first_due_month": "2026-11-15"},
+        headers=user.headers,
+    )
+    assert bad.status_code == 422
+
+
 async def test_bank_rows_1_to_3_of_6_become_payments_and_add_no_spending(
     api_client: AsyncClient, api_app: FastAPI
 ) -> None:

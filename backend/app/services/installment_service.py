@@ -446,6 +446,7 @@ class InstallmentService:
         *,
         receipt_count: int | None,
         clears_estimate: bool,
+        first_due_month: date | None = None,
     ) -> None:
         """P09 merged a receipt (or any record that knows the real total) into a purchase that was
         only estimated from a bank row: it is no longer an estimate. When what the bank charges
@@ -457,7 +458,9 @@ class InstallmentService:
             transaction.is_estimated = False
         if plan is None:
             if receipt_count is not None and receipt_count >= MIN_INSTALLMENTS:
-                await self.create_plan(transaction, count=receipt_count)
+                await self.create_plan(
+                    transaction, count=receipt_count, first_due_month=first_due_month
+                )
             return
         if (
             clears_estimate

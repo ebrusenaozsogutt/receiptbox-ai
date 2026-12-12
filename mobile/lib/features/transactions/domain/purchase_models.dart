@@ -385,7 +385,11 @@ class PurchaseInput {
     this.lines = const [],
     this.rememberCategory = false,
     this.installmentCount,
+    this.firstDueMonth,
   });
+
+  /// Only for an installment purchase whose first payment is not in the month after.
+  final DateTime? firstDueMonth;
 
   final String merchant;
   final DateTime date;
@@ -417,6 +421,8 @@ class PurchaseInput {
       'remember_category_for_merchant': rememberCategory,
     },
     if (forConfirm || withInstallments) 'installment_count': installmentCount,
+    if ((forConfirm || withInstallments) && firstDueMonth != null)
+      'first_due_month': dateToApi(firstDueMonth!),
   };
 }
 

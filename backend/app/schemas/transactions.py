@@ -21,7 +21,7 @@ from app.models.enums import (
     TransactionKind,
 )
 from app.schemas.documents import DocumentOut
-from app.schemas.installments import PlanOut
+from app.schemas.installments import PlanOut, check_first_due
 from app.schemas.matches import MatchOut, MergeOut
 from app.schemas.products import ProductSuggestionOut
 
@@ -52,6 +52,13 @@ class ConfirmRequest(BaseModel):
     # P10 "Taksitli": null = not an installment purchase. A client that does not send the field
     # at all (older app) keeps what the reading found (`installment_count` of the observation).
     installment_count: int | None = Field(default=None, ge=2, le=36)
+    # The month of the first installment (day 1). Null: the month after the purchase (spec 8.1).
+    first_due_month: dt.date | None = None
+
+    @field_validator("first_due_month")
+    @classmethod
+    def _day_one(cls, value: dt.date | None) -> dt.date | None:
+        return check_first_due(value)
 
 
 class BatchEdit(BaseModel):
@@ -98,6 +105,12 @@ class ManualTransactionRequest(BaseModel):
     channel: Channel = Channel.UNKNOWN
     note: _Note | None = None
     installment_count: int | None = Field(default=None, ge=2, le=36)
+    first_due_month: dt.date | None = None
+
+    @field_validator("first_due_month")
+    @classmethod
+    def _day_one(cls, value: dt.date | None) -> dt.date | None:
+        return check_first_due(value)
 
 
 class TransactionPatch(BaseModel):

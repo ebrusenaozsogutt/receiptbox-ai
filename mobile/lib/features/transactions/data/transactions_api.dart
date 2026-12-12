@@ -78,6 +78,9 @@ abstract interface class TransactionsApi {
     required bool cancel,
   });
 
+  /// Move a plan: its first payment is due in [month], the rest follow monthly.
+  Future<PurchaseDetail> setPlanFirstMonth(String planId, DateTime month);
+
   /// The payments of the active plans by month.
   Future<InstallmentSchedule> schedule({DateTime? from, DateTime? to});
 }
@@ -291,6 +294,18 @@ class DioTransactionsApi implements TransactionsApi {
     );
     return PurchaseDetail.fromJson(response.data!);
   });
+
+  @override
+  Future<PurchaseDetail> setPlanFirstMonth(String planId, DateTime month) =>
+      _guard(() async {
+        final response = await _dio.patch<Map<String, dynamic>>(
+          '/installment-plans/$planId',
+          data: {
+            'first_due_month': dateToApi(DateTime(month.year, month.month)),
+          },
+        );
+        return PurchaseDetail.fromJson(response.data!);
+      });
 
   @override
   Future<InstallmentSchedule> schedule({DateTime? from, DateTime? to}) =>

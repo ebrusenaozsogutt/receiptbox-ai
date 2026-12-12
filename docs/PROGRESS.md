@@ -38,7 +38,7 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 
 ### 2026-12-12 — Home: tapping a month of the payments chart lists its payments
 - "Önümüzdeki aylar" bars are tappable (P-116).
-- Open (owner to decide): the first installment month. The spec's default is the month after the purchase ("editable - banks differ"), and the app has no screen to edit it yet.
+- The first installment month can be chosen (review, manual entry, purchase detail); the default stays the month after the purchase (P-117). Needs the backend rebuilt.
 
 ### 2026-12-04 — Fixes from 39 real receipts; analytics and home month changes
 - Analysed the owner's 39 receipts (13 dev / 26 test by the E1 merchant split): model answers vs what she saved. Decisions P-112 – P-115.

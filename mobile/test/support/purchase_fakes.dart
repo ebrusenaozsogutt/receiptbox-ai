@@ -299,6 +299,19 @@ class FakeTransactionsApi implements TransactionsApi {
   final plansPut = <({String transactionId, int count})>[];
   final plansCancelled = <({String planId, bool cancel})>[];
 
+  final plansMoved = <({String planId, DateTime month})>[];
+
+  @override
+  Future<PurchaseDetail> setPlanFirstMonth(
+    String planId,
+    DateTime month,
+  ) async {
+    final error = planError;
+    if (error != null) throw error;
+    plansMoved.add((planId: planId, month: month));
+    return purchases.first;
+  }
+
   /// What `GET /installments/schedule` answers.
   InstallmentSchedule scheduleAnswer = const InstallmentSchedule(
     months: [],

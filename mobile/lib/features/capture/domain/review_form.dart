@@ -77,7 +77,17 @@ class ReviewForm {
     required this.suggestedCategory,
     this.installmentCount,
     this.dateMissing = false,
+    this.firstDueInPurchaseMonth = false,
   });
+
+  /// "İlk taksit ayı": true = the month of the purchase, false = the month after (the default).
+  final bool firstDueInPurchaseMonth;
+
+  /// What to send: null leaves the server's default (the month after the purchase).
+  DateTime? get firstDueMonth =>
+      installmentCount != null && firstDueInPurchaseMonth
+      ? DateTime(date.year, date.month)
+      : null;
 
   /// The receipt's date was not read: [date] is only today's date as a placeholder and the user
   /// must pick the real one before saving (a date is never silently invented).
@@ -125,6 +135,7 @@ class ReviewForm {
     bool? linesFlagged,
     int? Function()? installmentCount,
     bool? dateMissing,
+    bool? firstDueInPurchaseMonth,
   }) => ReviewForm(
     merchant: merchant ?? this.merchant,
     date: date ?? this.date,
@@ -141,6 +152,8 @@ class ReviewForm {
         ? installmentCount()
         : this.installmentCount,
     dateMissing: dateMissing ?? this.dateMissing,
+    firstDueInPurchaseMonth:
+        firstDueInPurchaseMonth ?? this.firstDueInPurchaseMonth,
   );
 
   /// From what the server read. Everything that is not HIGH is flagged (spec 5.4), except an

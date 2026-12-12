@@ -97,6 +97,7 @@ class _FormScaffoldState extends ConsumerState<_FormScaffold> {
         channel: _form.channel,
         note: _form.note,
         installmentCount: _form.installmentCount,
+        firstDueMonth: _form.firstDueMonth,
       );
       final api = ref.read(transactionsApiProvider);
       final container = ProviderScope.containerOf(context);
@@ -210,6 +211,11 @@ class _FormScaffoldState extends ConsumerState<_FormScaffold> {
                     onInstallments: widget.purchaseId == null
                         ? (v) => _change(
                             (f) => f.copyWith(installmentCount: () => v),
+                          )
+                        : null,
+                    onFirstDueMonth: widget.purchaseId == null
+                        ? (v) => _change(
+                            (f) => f.copyWith(firstDueInPurchaseMonth: v),
                           )
                         : null,
                   ),

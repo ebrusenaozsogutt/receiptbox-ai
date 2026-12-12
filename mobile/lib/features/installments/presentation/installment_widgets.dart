@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/date_format.dart';
 import '../domain/installment_models.dart';
 
 /// The dot of one payment: filled = seen on a bank statement, soft = taken as paid, empty = not
@@ -78,6 +79,55 @@ class InstallmentBadge extends StatelessWidget {
         label,
         style: AppTextStyles.overline.copyWith(color: AppColors.primary),
       ),
+    );
+  }
+}
+
+/// "İlk taksit ayı": the month after the purchase (the usual case, the default) or the purchase
+/// month itself, for cards that take the first installment right away (owner request
+/// 2026-12-12; spec 8.1 "editable, banks differ").
+class FirstDueMonthChooser extends StatelessWidget {
+  const FirstDueMonthChooser({
+    super.key,
+    required this.purchaseDate,
+    required this.inPurchaseMonth,
+    required this.onChanged,
+  });
+
+  final DateTime purchaseDate;
+  final bool inPurchaseMonth;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final purchaseMonth = DateTime(purchaseDate.year, purchaseDate.month);
+    final nextMonth = DateTime(purchaseDate.year, purchaseDate.month + 1);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'İlk taksit ayı',
+          style: AppTextStyles.label.copyWith(color: AppColors.textMuted),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.s,
+          children: [
+            ChoiceChip(
+              key: const Key('first_due_next'),
+              label: Text(formatMonthTr(nextMonth)),
+              selected: !inPurchaseMonth,
+              onSelected: (_) => onChanged(false),
+            ),
+            ChoiceChip(
+              key: const Key('first_due_purchase'),
+              label: Text('${formatMonthTr(purchaseMonth)} (alışveriş ayı)'),
+              selected: inPurchaseMonth,
+              onSelected: (_) => onChanged(true),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

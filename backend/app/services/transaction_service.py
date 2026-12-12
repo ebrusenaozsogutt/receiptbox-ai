@@ -179,6 +179,7 @@ class TransactionService:
             payment_type=PaymentType.INSTALLMENT if count else PaymentType.SINGLE,
             note=body.note,
             installment_count=count,
+            first_due_month=body.first_due_month,
         )
         await self._commit(user_id)
         return await self._answer(user_id, settled)
@@ -289,7 +290,9 @@ class TransactionService:
         transaction_id, merge = await self._matching.accept(user_id, decision_id)
         transaction = await self._transactions.get(user_id, transaction_id)
         if transaction is not None:
-            await self._after_merge(user_id, transaction, observation, count)
+            await self._after_merge(
+                user_id, transaction, observation, count, _pending_month(pending)
+            )
         await self._commit(user_id)
         detail = await self._detail(user_id, transaction_id)
         return detail.model_copy(update={"outcome": "MERGED", "match": merge})
@@ -320,6 +323,7 @@ class TransactionService:
         transaction: Transaction,
         observation: Observation,
         count: int | None,
+        first_due_month: date | None = None,
     ) -> None:
         """A record was merged into a purchase: when it was only an estimate and the record is a
         receipt or an e-invoice, it is real now (P10)."""
@@ -328,6 +332,7 @@ class TransactionService:
                 user_id,
                 transaction,
                 receipt_count=count,
+                first_due_month=first_due_month,
                 clears_estimate=observation.source
                 in (ObservationSource.RECEIPT, ObservationSource.EINVOICE_QR),
             )
@@ -351,7 +356,9 @@ class TransactionService:
         )
         if pending.get("installment_count"):
             await self._installments.create_plan(
-                transaction, count=int(pending["installment_count"])
+                transaction,
+                count=int(pending["installment_count"]),
+                first_due_month=_pending_month(pending),
             )
         observation.status = ObservationStatus.CONFIRMED
         observation.transaction_id = transaction.id
@@ -379,6 +386,7 @@ class TransactionService:
         payment_type: PaymentType,
         note: str | None,
         installment_count: int | None = None,
+        first_due_month: date | None = None,
     ) -> "_Settled":
         """Spec 7.1: look for the same purchase, then merge, ask, or create. P10: a purchase of
         `installment_count` installments gets its plan; a bank row that may be one payment of an
@@ -408,7 +416,9 @@ class TransactionService:
                 user_id, fields, payment_type=payment_type, note=note
             )
             if installment_count:
-                await self._installments.create_plan(transaction, count=installment_count)
+                await self._installments.create_plan(
+                    transaction, count=installment_count, first_due_month=first_due_month
+                )
             observation.status = ObservationStatus.CONFIRMED
             observation.transaction_id = transaction.id
             return _Settled("CREATED", transaction.id)
@@ -425,7 +435,9 @@ class TransactionService:
                 decisions[best.transaction_id],
                 MatchDecisionStatus.AUTO_ACCEPTED,
             )
-            await self._after_merge(user_id, transaction, observation, installment_count)
+            await self._after_merge(
+                user_id, transaction, observation, installment_count, first_due_month
+            )
             return _Settled("MERGED", transaction.id, merge=merge)
 
         self._matching.hold(
@@ -433,7 +445,7 @@ class TransactionService:
             fields,
             payment_type=payment_type,
             note=note,
-            extra={"installment_count": installment_count} if installment_count else None,
+            extra=_pending_plan(installment_count, first_due_month),
         )
         asked = [decisions[candidate.transaction_id] for candidate in evaluation.result.strong]
         return _Settled("SUGGESTED", None, matches=await self._matching.matches_out(user_id, asked))
@@ -663,6 +675,7 @@ class TransactionService:
             payment_type=PaymentType.INSTALLMENT if body.installment_count else PaymentType.SINGLE,
             note=body.note,
             installment_count=body.installment_count,
+            first_due_month=body.first_due_month,
         )
         await self._commit(user_id)
         return await self._answer(user_id, settled)
@@ -966,6 +979,21 @@ def _transaction_out(row: TransactionRow) -> TransactionOut:
         refund_of_id=t.refund_of_id,
         refunded_minor=row.refunded_minor,
     )
+
+
+def _pending_plan(count: int | None, first_due_month: date | None) -> dict[str, Any] | None:
+    """What a waiting "Birleştirilsin mi?" keeps about the installments the user chose."""
+    if not count:
+        return None
+    extra: dict[str, Any] = {"installment_count": count}
+    if first_due_month:
+        extra["first_due_month"] = first_due_month.isoformat()
+    return extra
+
+
+def _pending_month(pending: dict[str, Any]) -> date | None:
+    value = pending.get("first_due_month")
+    return date.fromisoformat(value) if value else None
 
 
 def _observation_out(observation: Observation, items: list[ItemOut]) -> ObservationOut:

@@ -284,53 +284,54 @@ void main() {
       expect(find.byKey(const Key('plan_cancel')), findsOneWidget);
     });
 
-    testWidgets('several bank rows on one purchase: one chip, no "Ayır" on payments', (
-      tester,
-    ) async {
-      await _openDetail(
-        tester,
-        (app) => app.transactions.add(
-          id: 'tx-1',
-          merchant: 'MediaMarkt',
-          evidence: const [
-            EvidenceKind.receipt,
-            EvidenceKind.bank,
-            EvidenceKind.bank,
-          ],
-          evidenceItems: const [
-            EvidenceItem(
-              observationId: 'o-receipt',
-              kind: EvidenceKind.receipt,
-              amountMinor: 1249900,
-            ),
-            EvidenceItem(
-              observationId: 'o-b1',
-              kind: EvidenceKind.bank,
-              amountMinor: 208317,
-              installmentSeq: 1,
-              installmentCount: 6,
-              isPayment: true,
-            ),
-            EvidenceItem(
-              observationId: 'o-b2',
-              kind: EvidenceKind.bank,
-              amountMinor: 208317,
-              installmentSeq: 2,
-              installmentCount: 6,
-              isPayment: true,
-            ),
-          ],
-          plan: _plan(),
-        ),
-      );
+    testWidgets(
+      'several bank rows on one purchase: one chip, no "Ayır" on payments',
+      (tester) async {
+        await _openDetail(
+          tester,
+          (app) => app.transactions.add(
+            id: 'tx-1',
+            merchant: 'MediaMarkt',
+            evidence: const [
+              EvidenceKind.receipt,
+              EvidenceKind.bank,
+              EvidenceKind.bank,
+            ],
+            evidenceItems: const [
+              EvidenceItem(
+                observationId: 'o-receipt',
+                kind: EvidenceKind.receipt,
+                amountMinor: 1249900,
+              ),
+              EvidenceItem(
+                observationId: 'o-b1',
+                kind: EvidenceKind.bank,
+                amountMinor: 208317,
+                installmentSeq: 1,
+                installmentCount: 6,
+                isPayment: true,
+              ),
+              EvidenceItem(
+                observationId: 'o-b2',
+                kind: EvidenceKind.bank,
+                amountMinor: 208317,
+                installmentSeq: 2,
+                installmentCount: 6,
+                isPayment: true,
+              ),
+            ],
+            plan: _plan(),
+          ),
+        );
 
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('evidence_bank')), findsOneWidget);
-      expect(find.text('Banka (2)'), findsOneWidget);
-      // payments are not a second record of the purchase: nothing to separate
-      expect(find.text('Birleşmiş kayıtlar'), findsNothing);
-      expect(find.byKey(const Key('separate_o-b1')), findsNothing);
-    });
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('evidence_bank')), findsOneWidget);
+        expect(find.text('Banka (2)'), findsOneWidget);
+        // payments are not a second record of the purchase: nothing to separate
+        expect(find.text('Birleşmiş kayıtlar'), findsNothing);
+        expect(find.byKey(const Key('separate_o-b1')), findsNothing);
+      },
+    );
 
     testWidgets('an estimated purchase says it waits for its receipt', (
       tester,
@@ -369,6 +370,37 @@ void main() {
       expect(app.transactions.plansPut.single, (
         transactionId: 'tx-1',
         count: 4,
+      ));
+    });
+
+    // Owner request 2026-12-12: the first installment month can be moved.
+    testWidgets('the first installment month can be changed', (tester) async {
+      final app = await _openDetail(tester, (app) {
+        return app.transactions.add(
+          id: 'tx-1',
+          plan: InstallmentPlan(
+            id: 'plan-1',
+            count: 2,
+            totalPayableMinor: 1000,
+            firstDueMonth: DateTime(2026, 12),
+            status: PlanStatus.active,
+            payments: [
+              _payment(1, 12, PaymentStatus.expected),
+              _payment(2, 13, PaymentStatus.expected),
+            ],
+          ),
+        );
+      });
+      final bought = app.transactions.purchases.single.purchase.date;
+
+      await tester.tap(find.byKey(const Key('plan_first_month')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('first_due_purchase')));
+      await tester.pumpAndSettle();
+
+      expect(app.transactions.plansMoved.single, (
+        planId: 'plan-1',
+        month: DateTime(bought.year, bought.month),
       ));
     });
 
@@ -440,10 +472,16 @@ void main() {
         await tester.pump();
       }
       expect(find.text('6 taksit'), findsOneWidget);
+      // Default: the month after the purchase (nothing extra is sent).
+      expect(find.byKey(const Key('first_due_next')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('first_due_purchase')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('review_save')));
       await tester.pumpAndSettle();
 
-      expect(app.transactions.confirmed.single.input.installmentCount, 6);
+      final input = app.transactions.confirmed.single.input;
+      expect(input.installmentCount, 6);
+      expect(input.firstDueMonth, DateTime(input.date.year, input.date.month));
     });
   });
 
@@ -465,7 +503,12 @@ void main() {
       await tester.tap(find.byKey(const Key('manual_save')));
       await tester.pumpAndSettle();
 
-      expect(app.transactions.created.single.installmentCount, 4);
+      final input = app.transactions.created.single;
+      expect(input.installmentCount, 4);
+      expect(
+        input.firstDueMonth,
+        isNull,
+      ); // the server's default: the month after
     });
 
     testWidgets('editing a saved purchase does not offer "Taksitli"', (

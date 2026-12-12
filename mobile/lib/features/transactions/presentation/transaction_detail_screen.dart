@@ -425,6 +425,39 @@ class _PlanCard extends ConsumerWidget {
     );
   }
 
+  /// "İlk taksit ayı": the month after the purchase or the purchase month itself.
+  Future<void> _moveFirstMonth(
+    BuildContext context,
+    WidgetRef ref,
+    InstallmentPlan plan,
+  ) async {
+    final purchased = detail.purchase.date;
+    final inPurchaseMonth = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('İlk taksit ayı'),
+        content: FirstDueMonthChooser(
+          purchaseDate: purchased,
+          inPurchaseMonth:
+              plan.firstDueMonth.year == purchased.year &&
+              plan.firstDueMonth.month == purchased.month,
+          onChanged: (value) => Navigator.of(dialogContext).pop(value),
+        ),
+      ),
+    );
+    if (inPurchaseMonth == null || !context.mounted) return;
+    final month = DateTime(
+      purchased.year,
+      purchased.month + (inPurchaseMonth ? 0 : 1),
+    );
+    await _run(
+      context,
+      ref,
+      () => ref.read(transactionsApiProvider).setPlanFirstMonth(plan.id, month),
+      'İlk taksit ayı: ${formatMonthTr(month)}.',
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final plan = detail.plan;
@@ -530,6 +563,12 @@ class _PlanCard extends ConsumerWidget {
           Wrap(
             spacing: AppSpacing.s,
             children: [
+              if (plan.isActive && plan.observedCount == 0)
+                TextButton(
+                  key: const Key('plan_first_month'),
+                  onPressed: () => _moveFirstMonth(context, ref, plan),
+                  child: const Text('İlk taksit ayını değiştir'),
+                ),
               if (plan.isActive && plan.observedCount == 0)
                 TextButton(
                   key: const Key('plan_change'),

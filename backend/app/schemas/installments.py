@@ -32,7 +32,7 @@ class PlanOut(BaseModel):
     payments: list[PaymentOut]
 
 
-def _check_first_due(value: dt.date | None) -> dt.date | None:
+def check_first_due(value: dt.date | None) -> dt.date | None:
     if value is not None and value.day != 1:
         raise ValueError("first_due_month must be the first day of a month")
     return value
@@ -49,7 +49,7 @@ class PlanIn(BaseModel):
     @field_validator("first_due_month")
     @classmethod
     def _day_one(cls, value: dt.date | None) -> dt.date | None:
-        return _check_first_due(value)
+        return check_first_due(value)
 
 
 class PlanPatch(BaseModel):
@@ -63,7 +63,7 @@ class PlanPatch(BaseModel):
     @field_validator("first_due_month")
     @classmethod
     def _day_one(cls, value: dt.date | None) -> dt.date | None:
-        return _check_first_due(value)
+        return check_first_due(value)
 
 
 class ScheduleItemOut(BaseModel):

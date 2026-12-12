@@ -231,6 +231,9 @@ class ReviewController extends _$ReviewController {
   void setInstallments(int? count) =>
       _edit((f) => f.copyWith(installmentCount: () => count));
 
+  void setFirstDueMonth(bool inPurchaseMonth) =>
+      _edit((f) => f.copyWith(firstDueInPurchaseMonth: inPurchaseMonth));
+
   void setLines(List<EditableLine> lines) =>
       _edit((f) => f.copyWith(lines: lines, linesFlagged: false));
 
@@ -272,6 +275,7 @@ class ReviewController extends _$ReviewController {
         ],
         rememberCategory: rememberCategory,
         installmentCount: form.installmentCount,
+        firstDueMonth: form.firstDueMonth,
       );
       final api = ref.read(transactionsApiProvider);
       final observationId = state.observationId;

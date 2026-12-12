@@ -7,6 +7,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/app_segmented.dart';
+import '../../../installments/presentation/installment_widgets.dart';
 import '../../../transactions/domain/purchase_models.dart';
 import '../../../transactions/domain/spending_category.dart';
 import '../../domain/review_form.dart';
@@ -26,6 +27,7 @@ class FieldsCard extends StatelessWidget {
     required this.onChannel,
     this.onNote,
     this.onInstallments,
+    this.onFirstDueMonth,
   });
 
   final ReviewForm form;
@@ -42,6 +44,9 @@ class FieldsCard extends StatelessWidget {
   /// "Taksitli" (P10): null count = a single payment. Only where a purchase is created (the
   /// receipt review and the manual form); a saved purchase changes its plan on its own screen.
   final ValueChanged<int?>? onInstallments;
+
+  /// "İlk taksit ayı": true = the purchase month. Shown when an installment count is chosen.
+  final ValueChanged<bool>? onFirstDueMonth;
 
   bool _flagged(ReviewField field) => form.flagged.contains(field);
 
@@ -209,6 +214,14 @@ class FieldsCard extends StatelessWidget {
               count: form.installmentCount,
               onChanged: onInstallments!,
             ),
+            if (form.installmentCount != null && onFirstDueMonth != null) ...[
+              const SizedBox(height: AppSpacing.s),
+              FirstDueMonthChooser(
+                purchaseDate: form.date,
+                inPurchaseMonth: form.firstDueInPurchaseMonth,
+                onChanged: onFirstDueMonth!,
+              ),
+            ],
           ],
           if (onNote != null) ...[
             const SizedBox(height: AppSpacing.inputGap),

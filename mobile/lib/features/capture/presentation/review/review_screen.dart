@@ -201,6 +201,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           onCategory: controller.setCategory,
           onChannel: controller.setChannel,
           onInstallments: controller.setInstallments,
+          onFirstDueMonth: controller.setFirstDueMonth,
         ),
         const SizedBox(height: AppSpacing.m),
         ItemsCard(
