@@ -20,7 +20,7 @@ import time
 import uuid
 from collections import OrderedDict
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 
 from app.ai.provider import AIProvider, ProviderError
 from app.core.money import format_minor
@@ -62,30 +62,55 @@ def _day(d: date) -> str:
     return f"{d.day} {_MONTHS_TR[d.month - 1]} {d.year}"
 
 
+def period_name(first: date, last: date) -> str:
+    """How a period is called in a sentence: "Aralık 2026", "2026 yılı", else its two days."""
+    if first.day == 1 and (last + timedelta(days=1)).day == 1:
+        if (first.year, first.month) == (last.year, last.month):
+            return f"{_MONTHS_TR[first.month - 1]} {first.year}"
+        if (first.month, last.month) == (1, 12) and first.year == last.year:
+            return f"{first.year} yılı"
+    return f"{_day(first)} - {_day(last)}"
+
+
+def change_words(delta_minor: int) -> str:
+    """The difference without a sign, with its direction in words."""
+    if delta_minor == 0:
+        return "değişim yok"
+    direction = "artış" if delta_minor > 0 else "azalış"
+    return f"{money(abs(delta_minor))} {direction}"
+
+
 def build_facts(result: CompareOut) -> str:
-    """The whole input of the model: computed numbers and category names, nothing else."""
+    """The whole input of the model: computed numbers and category names, nothing else. The
+    periods carry their names and differences have no sign (real-data finding 2026-12-12: with
+    "Dönem A / B" and "-7.892,72 TL" the model wrote "Dönem B'ye göre -7.892,72 TL azalarak")."""
     lines = [
-        f"Dönem A: {_day(result.a.date_from)} - {_day(result.a.date_to)}, "
+        f"Bu dönem: {period_name(result.a.date_from, result.a.date_to)}, "
         f"toplam harcama {money(result.a.total_minor)}",
-        f"Dönem B: {_day(result.b.date_from)} - {_day(result.b.date_to)}, "
+        f"Önceki dönem: {period_name(result.b.date_from, result.b.date_to)}, "
         f"toplam harcama {money(result.b.total_minor)}",
-        f"Fark (A - B): {money(result.delta_minor)}",
+        f"Toplam değişim: {change_words(result.delta_minor)}",
     ]
     if result.delta_pct is not None:
-        lines.append(f"Değişim: {percent(result.delta_pct)}")
+        lines.append(f"Değişim oranı: {percent(abs(result.delta_pct))}")
     for change in result.top_categories:
         lines.append(
-            f"Kategori {change.label}: A {money(change.a_minor)}, B {money(change.b_minor)}, "
-            f"fark {money(change.delta_minor)}"
+            f"Kategori {change.label}: bu dönem {money(change.a_minor)}, "
+            f"önceki dönem {money(change.b_minor)}, {change_words(change.delta_minor)}"
         )
     return "\n".join(lines)
 
 
+# Wording the screen must never show: the periods as letters, or a signed number.
+_BAD_WORDING = re.compile(r"dönem\s*[ab]\b|%\s?-\s?\d|(?<!\S)-\d|\(\s?-\d", re.IGNORECASE)
+
+
 def accept_answer(answer: str, facts: str) -> str | None:
-    """The answer trimmed to two sentences, or None when it is empty or uses a number that is not
-    written in the facts (the model must not calculate)."""
+    """The answer trimmed to two sentences, or None when it is empty, uses a number that is not
+    written in the facts (the model must not calculate) or calls a period "Dönem A / B" or
+    writes a signed number."""
     text = " ".join(answer.split())
-    if not text:
+    if not text or _BAD_WORDING.search(text):
         return None
     allowed = set(_NUMBER.findall(facts))
     if any(number not in allowed for number in _NUMBER.findall(text)):

@@ -403,7 +403,7 @@ async def test_the_commentary_prompt_contains_only_aggregates(
     # only the aggregate lines of build_facts: periods, difference, change, categories
     for line in facts.splitlines():
         assert line.startswith(
-            ("Dönem A:", "Dönem B:", "Fark (A - B):", "Değişim:", "Kategori ")
+            ("Bu dönem:", "Önceki dönem:", "Toplam değişim:", "Değişim oranı:", "Kategori ")
         ), line
     assert "3.540,00 TL" in facts and "1.520,00 TL" in facts and "%132,9" in facts
 

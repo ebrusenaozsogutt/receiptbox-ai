@@ -36,6 +36,10 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-12 — Analysis sentence wording; what "Dikkat gerektirenler" shows
+- The AI sentence no longer says "Dönem B" or writes signed numbers (natural period names, prompt v2; P-118). The empty attention section explains its rules (P-119).
+- Tests: backend **1538**, Flutter **750**.
+
 ### 2026-12-12 — Home: tapping a month of the payments chart lists its payments
 - "Önümüzdeki aylar" bars are tappable (P-116).
 - The first installment month can be chosen (review, manual entry, purchase detail); the default stays the month after the purchase (P-117). Needs the backend rebuilt.

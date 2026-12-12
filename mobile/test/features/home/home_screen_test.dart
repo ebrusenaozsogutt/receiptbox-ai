@@ -281,6 +281,7 @@ void main() {
       expect(find.text('0,00 TL'), findsWidgets);
       expect(find.text('Ekim 2026 ödemeleri'), findsOneWidget);
       expect(find.byKey(const Key('home_attention_empty')), findsOneWidget);
+      expect(find.byKey(const Key('home_attention_rules')), findsOneWidget);
       expect(app.analytics.homeCalls.last, october);
     });
 

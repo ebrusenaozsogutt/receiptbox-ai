@@ -373,12 +373,27 @@ class AttentionSection extends StatelessWidget {
           child: rows.isEmpty
               ? Padding(
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.m),
-                  child: Text(
-                    'Şu an dikkat gerektiren bir şey yok.',
-                    key: const Key('home_attention_empty'),
-                    style: AppTextStyles.bodyS.copyWith(
-                      color: AppColors.textMuted,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Şu an dikkat gerektiren bir şey yok.',
+                        key: const Key('home_attention_empty'),
+                        style: AppTextStyles.bodyS.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      // What would show here (owner question 2026-12-12).
+                      Text(
+                        'Bir bütçenin %80\'ine gelince, iade süresinin bitmesine 7 gün '
+                        've garantinin bitmesine 30 gün kala burada uyarı görünür.',
+                        key: const Key('home_attention_rules'),
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.textSubtle,
+                        ),
+                      ),
+                    ],
                   ),
                 )
               : Column(
