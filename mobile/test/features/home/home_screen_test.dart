@@ -238,6 +238,32 @@ void main() {
       expect(find.text('18.720,00 TL'), findsOneWidget);
     });
 
+    // Owner request 2026-12-12: tapping a month of "Önümüzdeki aylar" lists its payments.
+    testWidgets('tapping a month of the chart lists that month\'s payments', (
+      tester,
+    ) async {
+      final december = DateTime(2026, 12);
+      final app = await _openHome(
+        tester,
+        seed: (app) => app.analytics.homes[december] = emptyHome(december),
+      );
+      expect(find.text('Bu ay ödenecekler'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('home_chart_bar_1')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aralık 2026 ödemeleri'), findsOneWidget);
+      expect(find.text('Taksit yok'), findsOneWidget);
+      expect(app.analytics.homeCalls.last, december);
+      // the top of the screen stays on this month
+      expect(find.text('18.720,00 TL'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('home_chart_bar_0')));
+      await tester.pumpAndSettle();
+      expect(find.text('Bu ay ödenecekler'), findsOneWidget);
+      expect(find.text('3 taksit'), findsOneWidget);
+    });
+
     // Owner request 2026-12-04: a strip of months to swipe through instead of the month sheet.
     testWidgets('tapping a month in the strip switches months', (tester) async {
       final app = await _openHome(

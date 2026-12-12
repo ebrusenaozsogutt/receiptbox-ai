@@ -30,6 +30,14 @@ Future<HomeData> homeData(Ref ref) {
   return ref.watch(analyticsApiProvider).home(month);
 }
 
+/// The home numbers of another month, for the payments card: tapping a bar of "Önümüzdeki
+/// aylar" shows that month's payments. Refreshed together with the home screen.
+@riverpod
+Future<HomeData> paymentsOfMonth(Ref ref, DateTime month) {
+  ref.watch(homeDataProvider);
+  return ref.watch(analyticsApiProvider).home(month);
+}
+
 /// The budgets of this month (the budgets screen).
 @riverpod
 Future<List<BudgetUsage>> budgetList(Ref ref) =>

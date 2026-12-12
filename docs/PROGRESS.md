@@ -36,6 +36,10 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-12 — Home: tapping a month of the payments chart lists its payments
+- "Önümüzdeki aylar" bars are tappable (P-116).
+- Open (owner to decide): the first installment month. The spec's default is the month after the purchase ("editable - banks differ"), and the app has no screen to edit it yet.
+
 ### 2026-12-04 — Fixes from 39 real receipts; analytics and home month changes
 - Analysed the owner's 39 receipts (13 dev / 26 test by the E1 merchant split): model answers vs what she saved. Decisions P-112 – P-115.
   - **Amounts**: OCR spaces and letters inside amounts (`57. 50`, `385, O0`, `5.800.00`) are read; items listed before VAT match the total with the KDV amount. Prompt `receipt_extract.v3` (discount on a product line, VAT, quantities). The test-split part is disclosed in P-112.

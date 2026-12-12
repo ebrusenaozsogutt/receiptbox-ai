@@ -1,5 +1,6 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -7,6 +8,7 @@ import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/money_format.dart';
+import '../../analytics/data/analytics_providers.dart';
 import '../../analytics/domain/analytics_models.dart';
 import '../../capture/presentation/review/review_widgets.dart' show CategoryDot;
 import '../../products/presentation/product_widgets.dart';
@@ -522,7 +524,7 @@ class _BudgetRow extends StatelessWidget {
 
 /// "Bu ay ödenecekler": the installment payments of the month and the next six months. These
 /// are payments, never spending.
-class PaymentsDueCard extends StatelessWidget {
+class PaymentsDueCard extends ConsumerStatefulWidget {
   const PaymentsDueCard({
     super.key,
     required this.data,
@@ -535,11 +537,32 @@ class PaymentsDueCard extends StatelessWidget {
   final ValueChanged<DuePayment> onPayment;
 
   @override
+  ConsumerState<PaymentsDueCard> createState() => _PaymentsDueCardState();
+}
+
+class _PaymentsDueCardState extends ConsumerState<PaymentsDueCard> {
+  /// The month whose payments are listed when a bar was tapped; null = the home month.
+  DateTime? _chosen;
+
+  @override
+  void didUpdateWidget(PaymentsDueCard old) {
+    super.didUpdateWidget(old);
+    // Another month was chosen at the top: the card follows it again.
+    if (!isSameMonth(old.data.month, widget.data.month)) _chosen = null;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final title = isSameMonth(data.month, today)
+    final data = widget.data;
+    final month = _chosen ?? data.month;
+    final other = isSameMonth(month, data.month)
+        ? null
+        : ref.watch(paymentsOfMonthProvider(month));
+    final shown = other == null ? data : other.value;
+    final payments = shown?.duePayments ?? const <DuePayment>[];
+    final title = isSameMonth(month, widget.today)
         ? 'Bu ay ödenecekler'
-        : '${formatMonthTr(data.month)} ödemeleri';
-    final payments = data.duePayments;
+        : '${formatMonthTr(month)} ödemeleri';
     return HomeCard(
       key: const Key('home_due'),
       child: Column(
@@ -555,7 +578,11 @@ class PaymentsDueCard extends StatelessWidget {
                     Text(title, style: AppTextStyles.titleM),
                     const SizedBox(height: AppSpacing.xxxs),
                     Text(
-                      payments.isEmpty
+                      shown == null
+                          ? (other!.hasError
+                                ? 'Ödemeler yüklenemedi'
+                                : 'Yükleniyor…')
+                          : payments.isEmpty
                           ? 'Taksit yok'
                           : '${payments.length} taksit',
                       style: AppTextStyles.bodyS.copyWith(
@@ -565,19 +592,29 @@ class PaymentsDueCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Text(
-                formatMoneyTl(data.dueTotalMinor),
-                key: const Key('home_due_total'),
-                style: AppTextStyles.titleM.copyWith(color: AppColors.primary),
-              ),
+              if (shown != null)
+                Text(
+                  formatMoneyTl(shown.dueTotalMinor),
+                  key: const Key('home_due_total'),
+                  style: AppTextStyles.titleM.copyWith(
+                    color: AppColors.primary,
+                  ),
+                ),
             ],
           ),
           for (final payment in payments) ...[
             const SizedBox(height: AppSpacing.m),
-            _PaymentRow(payment: payment, onTap: () => onPayment(payment)),
+            _PaymentRow(
+              payment: payment,
+              onTap: () => widget.onPayment(payment),
+            ),
           ],
           const SizedBox(height: AppSpacing.m),
-          _NextMonths(months: data.nextMonths),
+          _NextMonths(
+            months: data.nextMonths,
+            selected: month,
+            onSelected: (value) => setState(() => _chosen = value),
+          ),
         ],
       ),
     );
@@ -646,11 +683,18 @@ class _PaymentRow extends StatelessWidget {
   }
 }
 
-/// "Önümüzdeki aylar": six bars, the chosen month dark, the others light.
+/// "Önümüzdeki aylar": six bars, the listed month dark, the others light. Tapping a month lists
+/// its payments above (owner request 2026-12-12).
 class _NextMonths extends StatelessWidget {
-  const _NextMonths({required this.months});
+  const _NextMonths({
+    required this.months,
+    required this.selected,
+    required this.onSelected,
+  });
 
   final List<MonthTotal> months;
+  final DateTime selected;
+  final ValueChanged<DateTime> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -678,37 +722,43 @@ class _NextMonths extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 for (var i = 0; i < months.length; i++)
-                  Column(
+                  InkWell(
                     key: Key('home_chart_bar_$i'),
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Tooltip(
-                        message: formatMoneyTl(months[i].totalMinor),
-                        child: Container(
-                          width: AppSizes.chartBarWidth,
-                          height: largest <= 0
-                              ? 0
-                              : AppSizes.chartBarMaxHeight *
-                                    months[i].totalMinor /
-                                    largest,
-                          decoration: BoxDecoration(
-                            color: i == 0
-                                ? AppColors.primary
-                                : AppColors.primarySoft,
-                            borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(AppRadius.chartBar),
+                    borderRadius: AppRadius.control,
+                    onTap: () => onSelected(months[i].month),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Tooltip(
+                          message: formatMoneyTl(months[i].totalMinor),
+                          child: Container(
+                            width: AppSizes.chartBarWidth,
+                            height: largest <= 0
+                                ? 0
+                                : AppSizes.chartBarMaxHeight *
+                                      months[i].totalMinor /
+                                      largest,
+                            decoration: BoxDecoration(
+                              color: isSameMonth(months[i].month, selected)
+                                  ? AppColors.primary
+                                  : AppColors.primarySoft,
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(AppRadius.chartBar),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        formatMonthShortTr(months[i].month),
-                        style: AppTextStyles.caption.copyWith(
-                          color: AppColors.textSubtle,
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          formatMonthShortTr(months[i].month),
+                          style: AppTextStyles.caption.copyWith(
+                            color: isSameMonth(months[i].month, selected)
+                                ? AppColors.primary
+                                : AppColors.textSubtle,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
               ],
             ),
