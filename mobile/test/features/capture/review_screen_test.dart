@@ -263,6 +263,56 @@ void main() {
       expect(find.textContaining('29,70 TL fark'), findsOneWidget);
     });
 
+    // Real receipt 2026-12-13 (DECISIONS P-121): the server matched the items with the discount
+    // line, but the screen counted the lines alone and warned.
+    testWidgets(
+      'the discount and the separate VAT the server counted are counted too',
+      (tester) async {
+        await _openReview(
+          tester,
+          extraction: ExtractionResult(
+            observationId: 'obs-1',
+            merchant: 'SOGUTLU GROSS',
+            date: '2026-12-03',
+            total: '819.45',
+            itemCount: 3,
+            confidence: const {
+              'merchant': 'HIGH',
+              'date': 'HIGH',
+              'time': 'HIGH',
+              'total': 'HIGH',
+              'items': 'HIGH',
+            },
+            merchantMatch: 'NEW',
+            merchantName: null,
+            categoryKey: 'GROCERY',
+            categorySource: 'LLM',
+            aiUsed: true,
+            usedQr: false,
+            totalMinor: 81945,
+            lines: const [
+              ExtractedLine(name: 'YAS PASTA', totalMinor: 129900),
+              ExtractedLine(name: 'POHACA', totalMinor: 8000),
+              ExtractedLine(name: 'MICH MICH', totalMinor: 7995),
+            ],
+            discountMinor: 64950,
+            vatAddedMinor: 1000,
+          ),
+        );
+        await _show(tester, find.byKey(const Key('items_sum_check')));
+
+        expect(find.text('İndirimler: -649,50 TL'), findsOneWidget);
+        expect(
+          find.text('Kalemlere ayrıca eklenen KDV: +10,00 TL'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Kalemlerin toplamı fiş toplamıyla uyuşuyor'),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets('the channel can be switched', (tester) async {
       final app = await _openReview(tester);
       await tester.tap(find.text('Online'));

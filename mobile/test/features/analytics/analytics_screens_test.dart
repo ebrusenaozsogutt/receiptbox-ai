@@ -215,14 +215,49 @@ void main() {
       );
 
       expect(find.text('Bütçeler'), findsWidgets);
-      expect(find.text('%85 · 5.100,00 TL / 6.000,00 TL'), findsOneWidget);
+      expect(find.text('%85'), findsOneWidget);
+      expect(find.text('5.100,00\u00A0TL / 6.000,00\u00A0TL'), findsOneWidget);
+      expect(find.byKey(const Key('budget_over_GROCERY')), findsNothing);
       for (final category in SpendingCategory.values) {
         expect(find.byKey(Key('budget_${category.key}')), findsOneWidget);
       }
+      // The categories without a budget are a compact section of their own.
+      final addSection = find.byKey(const Key('budgets_add_section'));
+      expect(find.text('Bütçe ekle'), findsOneWidget);
       expect(
-        find.text('Bütçe ekle'),
+        find.descendant(of: addSection, matching: find.byType(InkWell)),
         findsNWidgets(SpendingCategory.values.length - 1),
       );
+      expect(
+        find.descendant(
+          of: addSection,
+          matching: find.byKey(const Key('budget_GROCERY')),
+        ),
+        findsNothing,
+      );
+    });
+
+    // Owner report 2026-12-13: "%2668 · 5.336,20 TL / 200,00 TL" did not fit.
+    testWidgets('a budget far over its limit says by how much, %999+ at most', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        'open_budgets',
+        seed: (app) => app.analytics.budgetAnswer = const [
+          BudgetUsage(
+            category: SpendingCategory.grocery,
+            limitMinor: 20000,
+            spentMinor: 533620,
+            pct: 2668,
+            state: BudgetState.over,
+          ),
+        ],
+      );
+
+      expect(find.text('%999+'), findsOneWidget);
+      expect(find.text('5.336,20\u00A0TL / 200,00\u00A0TL'), findsOneWidget);
+      expect(find.text('5.136,20 TL aşıldı'), findsOneWidget);
     });
 
     testWidgets('a limit is typed and saved', (tester) async {
@@ -272,6 +307,50 @@ void main() {
 
       expect(app.analytics.deletedBudgets, [SpendingCategory.home]);
     });
+  });
+
+  // Owner report 2026-12-13 (DECISIONS P-122): "+24.351,75 TL (%8117,2)" against 300 TL.
+  group('the change in percent', () {
+    test('is shown only when it means something', () {
+      expect(shownChangePct(132.9, 152000), 132.9);
+      expect(shownChangePct(-40.0, 152000), -40.0);
+      expect(shownChangePct(200.0, 10000), 200.0);
+      expect(
+        shownChangePct(200.1, 152000),
+        isNull,
+      ); // more than three times as much
+      expect(
+        shownChangePct(50.0, 9999),
+        isNull,
+      ); // the previous period is under 100 TL
+      expect(shownChangePct(null, 152000), isNull);
+    });
+
+    testWidgets('a tiny previous period shows the TL difference only', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        '',
+        seed: (app) => app.analytics.comparison = const Comparison(
+          aTotalMinor: 2465175,
+          bTotalMinor: 30000,
+          deltaMinor: 2435175,
+          deltaPct: 8117.2,
+          topCategories: [],
+        ),
+      );
+
+      expect(find.text('+24.351,75 TL'), findsOneWidget);
+      expect(find.textContaining('%8117'), findsNothing);
+      expect(find.text('Önceki dönem: 300,00 TL'), findsOneWidget);
+    });
+  });
+
+  test('a budget percentage label has at most four characters of number', () {
+    expect(budgetPctLabel(85), '%85');
+    expect(budgetPctLabel(999), '%999');
+    expect(budgetPctLabel(2668), '%999+');
   });
 
   test('the bars inside a week and a month', () {

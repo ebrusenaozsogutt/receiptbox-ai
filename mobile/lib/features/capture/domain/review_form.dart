@@ -45,13 +45,35 @@ enum SumCheck {
   incomplete,
 }
 
+/// What the items come to, counted like the backend does (DECISIONS P-121): the lines, minus
+/// the discount lines (which are not stored as items), plus the VAT printed apart when the items
+/// are listed before VAT. Real-data finding 2026-12-13: 9 of 22 warnings were receipts the
+/// server had matched with a discount or the VAT, but this check counted the lines alone.
+int itemsSumMinor(
+  List<EditableLine> lines, {
+  int discountMinor = 0,
+  int? vatAddedMinor,
+}) =>
+    lines.fold<int>(0, (total, line) => total + (line.totalMinor ?? 0)) -
+    discountMinor +
+    (vatAddedMinor ?? 0);
+
 /// Same tolerance as the backend (spec 5.3): 0,05 TL or 1% of the total, whichever is larger.
-SumCheck itemsSumCheck(List<EditableLine> lines, int? totalMinor) {
+SumCheck itemsSumCheck(
+  List<EditableLine> lines,
+  int? totalMinor, {
+  int discountMinor = 0,
+  int? vatAddedMinor,
+}) {
   if (lines.isEmpty || totalMinor == null || totalMinor <= 0) {
     return SumCheck.none;
   }
   if (lines.any((line) => line.totalMinor == null)) return SumCheck.incomplete;
-  final sum = lines.fold<int>(0, (total, line) => total + line.totalMinor!);
+  final sum = itemsSumMinor(
+    lines,
+    discountMinor: discountMinor,
+    vatAddedMinor: vatAddedMinor,
+  );
   final tolerance = [
     5,
     (totalMinor / 100).round(),
@@ -78,7 +100,14 @@ class ReviewForm {
     this.installmentCount,
     this.dateMissing = false,
     this.firstDueInPurchaseMonth = false,
+    this.discountMinor = 0,
+    this.vatAddedMinor,
   });
+
+  /// Read from the receipt, counted in the item check (DECISIONS P-121): the discount lines
+  /// and the VAT printed apart from items listed before VAT.
+  final int discountMinor;
+  final int? vatAddedMinor;
 
   /// "İlk taksit ayı": true = the month of the purchase, false = the month after (the default).
   final bool firstDueInPurchaseMonth;
@@ -154,6 +183,8 @@ class ReviewForm {
     dateMissing: dateMissing ?? this.dateMissing,
     firstDueInPurchaseMonth:
         firstDueInPurchaseMonth ?? this.firstDueInPurchaseMonth,
+    discountMinor: discountMinor,
+    vatAddedMinor: vatAddedMinor,
   );
 
   /// From what the server read. Everything that is not HIGH is flagged (spec 5.4), except an
@@ -214,6 +245,8 @@ class ReviewForm {
           ? result.installmentCount
           : null,
       dateMissing: result.date == null,
+      discountMinor: result.discountMinor,
+      vatAddedMinor: result.vatAddedMinor,
     );
   }
 

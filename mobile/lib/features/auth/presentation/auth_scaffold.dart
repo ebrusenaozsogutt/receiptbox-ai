@@ -26,9 +26,11 @@ class BrandHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppSpacing.m),
-        Text(
-          'ReceiptBox AI',
-          style: AppTextStyles.titleM.copyWith(color: AppColors.primary),
+        Flexible(
+          child: Text(
+            'ReceiptBox AI',
+            style: AppTextStyles.titleM.copyWith(color: AppColors.primary),
+          ),
         ),
       ],
     );

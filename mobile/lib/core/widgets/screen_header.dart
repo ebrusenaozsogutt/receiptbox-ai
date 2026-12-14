@@ -19,11 +19,19 @@ class ScreenHeader extends StatelessWidget {
         AppSpacing.screenH,
         AppSpacing.s,
       ),
-      child: SizedBox(
-        height: AppSizes.iconButton,
+      // The least height, not a fixed one: a large system font must not clip the title.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSizes.iconButton),
         child: Row(
           children: [
-            Expanded(child: Text(title, style: AppTextStyles.titleL)),
+            // One word titles: shrink rather than break inside the word.
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(title, maxLines: 1, style: AppTextStyles.titleL),
+              ),
+            ),
             ...actions,
           ],
         ),

@@ -36,6 +36,12 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-14 — Large font layouts, Bütçeler redesign, items-sum warning
+- Done: every overflow found at text ×1.0–2.0 and 320–412 dp fixed by shared widgets (`SplitRow`, `LabeledBars`) and least heights (P-120); Bütçeler redesigned; review "Kalemler" header wraps; chart labels size from their text; "Haftalara göre" puts "En yüksek" on its own line when short; merchant names get two lines; percent rule (P-122); items-sum warning causes found and fixed (discount/VAT counted in the app, trailing minus, printed line amounts, prompt v4; P-121).
+- Tests added: `test/layout_stress_test.dart` (13 screens, overflow = failure), `SplitRow` tests, budgets/percent/review tests, backend validation tests, fixtures 14–15, `test_commentary_pct.py`.
+- Manual test steps for the owner: set the phone's font size and display size to the largest; open Bütçeler (over-budget card shows "%999+" and "… TL aşıldı"), Fişi kontrol et (Kalemler header, discount/KDV lines above the sum check), Home "Önümüzdeki aylar", Analiz "Haftalara göre" and "Önceki döneme göre" (TL difference without a huge percent), Harcamalar (two-line merchant names). No yellow-black overflow stripes anywhere. Full matrix: `flutter test --dart-define=FULL_STRESS=true test/layout_stress_test.dart`.
+- Known gaps / follow-ups: OCR-quality receipts listed in P-121 still warn (correctly); E1 dev measurement of prompt v4 needs labelled real receipts; "SAAT: 11 57" not parsed.
+
 ### 2026-12-12 — Analysis sentence wording; what "Dikkat gerektirenler" shows
 - The AI sentence no longer says "Dönem B" or writes signed numbers (natural period names, prompt v2; P-118). The empty attention section explains its rules (P-119).
 - Tests: backend **1538**, Flutter **750**.

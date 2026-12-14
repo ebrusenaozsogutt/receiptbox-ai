@@ -21,7 +21,14 @@ class ExtractionResult {
     this.lines = const [],
     this.installmentCount,
     this.duplicateOfTransactionId,
+    this.discountMinor = 0,
+    this.vatAddedMinor,
   });
+
+  /// The discount lines of the receipt (not items) and the VAT printed apart when the items are
+  /// listed before VAT: the server counted them when it checked the items (DECISIONS P-121).
+  final int discountMinor;
+  final int? vatAddedMinor;
 
   final String observationId;
 
@@ -96,6 +103,8 @@ class ExtractionResult {
       ],
       installmentCount: extraction['installment_count'] as int?,
       duplicateOfTransactionId: json['duplicate_of_transaction_id'] as String?,
+      discountMinor: _minor(extraction['discount_total']) ?? 0,
+      vatAddedMinor: _minor(extraction['vat_added']),
     );
   }
 

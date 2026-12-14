@@ -119,6 +119,17 @@ void main() {
         byCategory: const [],
       );
       expect(changeLabel(less), "↓ %33,3 · Ekim'e göre -500 TL");
+      // DECISIONS P-122: no percentage against a tiny month.
+      final tiny = SpendingSummary(
+        month: november,
+        totalMinor: 2465175,
+        previousMonth: october,
+        previousTotalMinor: 30000,
+        changeMinor: 2435175,
+        changePct: 8117.2,
+        byCategory: const [],
+      );
+      expect(changeLabel(tiny), "↑ Ekim'e göre +24.352 TL");
     });
 
     test('"Diğer" is always the last category row', () {

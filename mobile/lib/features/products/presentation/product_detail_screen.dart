@@ -10,6 +10,7 @@ import '../../../core/utils/date_format.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/split_row.dart';
 import '../../analytics/data/analytics_providers.dart';
 import '../../capture/data/capture_providers.dart';
 import '../../capture/presentation/review/review_widgets.dart' show CategoryDot;
@@ -238,7 +239,9 @@ class _ProductBody extends ConsumerWidget {
                 children: [
                   CategoryDot(color: category.color),
                   const SizedBox(width: AppSpacing.s),
-                  Text(category.label, style: AppTextStyles.body),
+                  Flexible(
+                    child: Text(category.label, style: AppTextStyles.body),
+                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.xs),
@@ -291,18 +294,20 @@ class _ProductBody extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  const DeadlineBadge(kind: DeadlineKind.warranty),
-                  const Spacer(),
-                  if (warranty != null && !warranty.confirmed)
-                    const InfoPill(
-                      key: Key('warranty_unconfirmed'),
-                      label: 'ONAYLANMADI',
-                      background: AppColors.warningSoft,
-                      foreground: AppColors.warning,
-                    ),
-                ],
+              SplitRow(
+                minStartFraction: 0,
+                start: const Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: DeadlineBadge(kind: DeadlineKind.warranty),
+                ),
+                end: warranty != null && !warranty.confirmed
+                    ? const InfoPill(
+                        key: Key('warranty_unconfirmed'),
+                        label: 'ONAYLANMADI',
+                        background: AppColors.warningSoft,
+                        foreground: AppColors.warning,
+                      )
+                    : const SizedBox.shrink(),
               ),
               const SizedBox(height: AppSpacing.s),
               if (warranty == null)

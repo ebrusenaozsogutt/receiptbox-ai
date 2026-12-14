@@ -77,6 +77,21 @@ enum BudgetState {
 }
 
 /// A category's monthly limit and its use (backend `BudgetOut`).
+/// The change in percent, or null when it means nothing (owner report 2026-12-13, DECISIONS
+/// P-122): against a previous period under 100 TL, or a change of more than %200 (three times
+/// as much), only the TL difference is shown. "+%8117,2" against 300 TL said nothing.
+double? shownChangePct(double? pct, int previousMinor) {
+  if (pct == null || previousMinor < minPreviousForPctMinor) return null;
+  return pct.abs() <= maxShownChangePct ? pct : null;
+}
+
+const minPreviousForPctMinor = 10000; // 100,00 TL
+const maxShownChangePct = 200.0;
+
+/// The use of a budget as a short label: "%85", at most "%999+" (owner report 2026-12-13: a
+/// tiny limit gave "%2668", which says nothing and did not fit).
+String budgetPctLabel(int pct) => pct > 999 ? '%999+' : '%$pct';
+
 class BudgetUsage {
   const BudgetUsage({
     required this.category,
@@ -93,6 +108,9 @@ class BudgetUsage {
   /// Whole percent, rounded down.
   final int pct;
   final BudgetState state;
+
+  /// How far the spending is over the limit, in kuruş; 0 when it is not.
+  int get overMinor => spentMinor > limitMinor ? spentMinor - limitMinor : 0;
 
   factory BudgetUsage.fromJson(Map<String, dynamic> json) => BudgetUsage(
     category: _category(json['category_key']),

@@ -207,6 +207,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         ItemsCard(
           lines: form.lines,
           totalMinor: form.totalMinor,
+          discountMinor: form.discountMinor,
+          vatAddedMinor: form.vatAddedMinor,
           flagged: form.linesFlagged,
           onChanged: controller.setLines,
         ),

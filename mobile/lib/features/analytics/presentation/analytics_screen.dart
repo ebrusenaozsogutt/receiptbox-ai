@@ -10,7 +10,9 @@ import '../../../core/utils/date_format.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/app_segmented.dart';
 import '../../../core/widgets/error_view.dart';
+import '../../../core/widgets/labeled_bars.dart';
 import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/split_row.dart';
 import '../../capture/presentation/review/review_widgets.dart' show CategoryDot;
 import '../../home/presentation/home_widgets.dart';
 import '../../transactions/domain/spending_category.dart';
@@ -177,7 +179,7 @@ class _ComparisonCard extends ConsumerWidget {
     final comparison = data.comparison;
     final commentary = ref.watch(comparisonCommentaryProvider).value;
     final change = comparison.deltaMinor;
-    final pct = comparison.deltaPct;
+    final pct = shownChangePct(comparison.deltaPct, comparison.bTotalMinor);
     final color = change > 0
         ? AppColors.danger
         : change < 0
@@ -202,19 +204,21 @@ class _ComparisonCard extends ConsumerWidget {
           ),
           for (final c in comparison.topCategories) ...[
             const SizedBox(height: AppSpacing.s),
-            Row(
+            SplitRow(
               key: Key('analytics_change_${c.category.key}'),
-              children: [
-                CategoryDot(color: c.category.color),
-                const SizedBox(width: AppSpacing.s),
-                Expanded(
-                  child: Text(c.category.label, style: AppTextStyles.body),
-                ),
-                Text(
-                  '${c.deltaMinor > 0 ? '+' : ''}${formatMoneyTl(c.deltaMinor)}',
-                  style: AppTextStyles.bodyStrong,
-                ),
-              ],
+              start: Row(
+                children: [
+                  CategoryDot(color: c.category.color),
+                  const SizedBox(width: AppSpacing.s),
+                  Expanded(
+                    child: Text(c.category.label, style: AppTextStyles.body),
+                  ),
+                ],
+              ),
+              end: Text(
+                '${c.deltaMinor > 0 ? '+' : ''}${formatMoneyTl(c.deltaMinor)}',
+                style: AppTextStyles.bodyStrong,
+              ),
             ),
           ],
           if (commentary != null && commentary.isNotEmpty) ...[
@@ -292,21 +296,17 @@ class _GroupCard extends StatelessWidget {
           ],
           for (final row in rows) ...[
             const SizedBox(height: AppSpacing.m),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    row.label,
-                    style: AppTextStyles.body,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Text(
-                  formatMoneyTl(row.totalMinor),
-                  style: AppTextStyles.bodyStrong,
-                ),
-              ],
+            SplitRow(
+              start: Text(
+                row.label,
+                style: AppTextStyles.body,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              end: Text(
+                formatMoneyTl(row.totalMinor),
+                style: AppTextStyles.bodyStrong,
+              ),
             ),
             const SizedBox(height: AppSpacing.xs),
             ProgressTrack(
@@ -394,66 +394,31 @@ class _TrendCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text(title, style: AppTextStyles.titleM)),
-              if (largest > 0)
-                Text(
-                  'En yüksek: ${formatMoneyTl(largest)}',
-                  style: AppTextStyles.bodyS.copyWith(
-                    color: AppColors.textMuted,
-                  ),
-                ),
-            ],
+          SplitRow(
+            minStartFraction: 0.5,
+            endAlignment: SplitEndAlignment.start,
+            start: Text(title, style: AppTextStyles.titleM),
+            end: largest > 0
+                ? Text(
+                    'En yüksek: ${formatMoneyTl(largest)}',
+                    style: AppTextStyles.bodyS.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
           const SizedBox(height: AppSpacing.m),
-          SizedBox(
-            height: AppSizes.chartBarMaxHeight + AppSpacing.xs + AppSpacing.l,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < bars.length; i++)
-                  Expanded(
-                    child: Column(
-                      key: Key('analytics_trend_bar_$i'),
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Tooltip(
-                          message: formatMoneyTl(bars[i].totalMinor),
-                          child: FractionallySizedBox(
-                            widthFactor: 0.6,
-                            child: Container(
-                              height: largest <= 0
-                                  ? 0
-                                  : AppSizes.chartBarMaxHeight *
-                                        bars[i].totalMinor /
-                                        largest,
-                              decoration: BoxDecoration(
-                                color:
-                                    bars[i].totalMinor == largest && largest > 0
-                                    ? AppColors.primary
-                                    : AppColors.primarySoft,
-                                borderRadius: BorderRadius.vertical(
-                                  top: Radius.circular(AppRadius.chartBar),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          bars[i].label,
-                          maxLines: 1,
-                          overflow: TextOverflow.clip,
-                          style: AppTextStyles.caption.copyWith(
-                            color: AppColors.textSubtle,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+          LabeledBars(
+            keyPrefix: 'analytics_trend_bar_',
+            bars: [
+              for (final bar in bars)
+                LabeledBar(
+                  label: bar.label,
+                  value: bar.totalMinor,
+                  tooltip: formatMoneyTl(bar.totalMinor),
+                ),
+            ],
+            isHighlighted: (i) => largest > 0 && bars[i].totalMinor == largest,
           ),
           if (largest == 0) ...[
             const SizedBox(height: AppSpacing.s),

@@ -14,6 +14,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../../core/widgets/screen_header.dart';
+import '../../../core/widgets/split_row.dart';
 import '../../capture/presentation/pending_receipts_banner.dart';
 import '../../capture/presentation/review/review_widgets.dart';
 import '../../installments/presentation/installment_widgets.dart';
@@ -348,18 +349,17 @@ class _Totals extends StatelessWidget {
     return Padding(
       key: const Key('purchase_totals'),
       padding: const EdgeInsets.only(top: AppSpacing.s),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              filtered
-                  ? 'Filtreye uyan ${state.count} harcama'
-                  : '${state.count} harcama',
-              style: AppTextStyles.bodyS.copyWith(color: AppColors.textMuted),
-            ),
-          ),
-          Text(formatMoneyTl(state.sumMinor), style: AppTextStyles.bodyStrong),
-        ],
+      child: SplitRow(
+        start: Text(
+          filtered
+              ? 'Filtreye uyan ${state.count} harcama'
+              : '${state.count} harcama',
+          style: AppTextStyles.bodyS.copyWith(color: AppColors.textMuted),
+        ),
+        end: Text(
+          formatMoneyTl(state.sumMinor),
+          style: AppTextStyles.bodyStrong,
+        ),
       ),
     );
   }
@@ -419,77 +419,90 @@ class _PurchaseRow extends StatelessWidget {
                 CategoryDot(color: category.color),
                 const SizedBox(width: AppSpacing.m),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        purchase.merchant,
-                        style: AppTextStyles.bodyStrong,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Wrap(
-                        spacing: AppSpacing.s,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            category.label,
-                            style: AppTextStyles.bodyS.copyWith(
-                              color: AppColors.textMuted,
+                  child: SplitRow(
+                    gap: AppSpacing.s,
+                    start: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Two lines before the ellipsis (owner report 2026-12-13: "KAJUNCO M…").
+                        Text(
+                          purchase.merchant,
+                          style: AppTextStyles.bodyStrong,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Wrap(
+                          spacing: AppSpacing.s,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              category.label,
+                              style: AppTextStyles.bodyS.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                            if (purchase.isInstallment)
+                              InstallmentBadge(
+                                key: Key('installment_badge_${purchase.id}'),
+                              ),
+                            if (purchase.isEstimated)
+                              EstimatedBadge(
+                                key: Key('estimated_badge_${purchase.id}'),
+                              ),
+                            if (purchase.isRefund)
+                              InstallmentBadge(
+                                key: Key('refund_badge_${purchase.id}'),
+                                label: 'İADE',
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    end: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (purchase.documentCount > 0)
+                          const Padding(
+                            padding: EdgeInsets.only(right: AppSpacing.s),
+                            child: Icon(
+                              Icons.attach_file,
+                              size: AppSizes.iconS,
+                              color: AppColors.textSubtle,
                             ),
                           ),
-                          if (purchase.isInstallment)
-                            InstallmentBadge(
-                              key: Key('installment_badge_${purchase.id}'),
-                            ),
-                          if (purchase.isEstimated)
-                            EstimatedBadge(
-                              key: Key('estimated_badge_${purchase.id}'),
-                            ),
-                          if (purchase.isRefund)
-                            InstallmentBadge(
-                              key: Key('refund_badge_${purchase.id}'),
-                              label: 'İADE',
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                if (purchase.documentCount > 0)
-                  const Padding(
-                    padding: EdgeInsets.only(right: AppSpacing.s),
-                    child: Icon(
-                      Icons.attach_file,
-                      size: AppSizes.iconS,
-                      color: AppColors.textSubtle,
-                    ),
-                  ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    // P12: a purchase is shown net of its refunds (as the totals count it); a
-                    // refund that belongs to no purchase is a minus amount.
-                    Text(
-                      purchase.isRefund
-                          ? '-${formatMoneyTl(purchase.totalMinor)}'
-                          : formatMoneyTl(purchase.netMinor),
-                      key: Key('purchase_amount_${purchase.id}'),
-                      style: AppTextStyles.bodyStrong.copyWith(
-                        color: purchase.isRefund
-                            ? AppColors.success
-                            : AppColors.text,
-                      ),
-                    ),
-                    if (purchase.refundedMinor > 0)
-                      Text(
-                        'İade: -${formatMoneyTl(purchase.refundedMinor)}',
-                        key: Key('purchase_refunded_${purchase.id}'),
-                        style: AppTextStyles.caption.copyWith(
-                          color: AppColors.success,
+                        // Flexible: an amount wider than a narrow phone wraps instead of
+                        // overflowing.
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              // P12: a purchase is shown net of its refunds (as the totals count it); a
+                              // refund that belongs to no purchase is a minus amount.
+                              Text(
+                                purchase.isRefund
+                                    ? '-${formatMoneyTl(purchase.totalMinor)}'
+                                    : formatMoneyTl(purchase.netMinor),
+                                key: Key('purchase_amount_${purchase.id}'),
+                                style: AppTextStyles.bodyStrong.copyWith(
+                                  color: purchase.isRefund
+                                      ? AppColors.success
+                                      : AppColors.text,
+                                ),
+                              ),
+                              if (purchase.refundedMinor > 0)
+                                Text(
+                                  'İade: -${formatMoneyTl(purchase.refundedMinor)}',
+                                  key: Key('purchase_refunded_${purchase.id}'),
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: AppColors.success,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),

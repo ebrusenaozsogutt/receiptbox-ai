@@ -171,10 +171,15 @@ class _ProductFormState extends ConsumerState<_ProductForm> {
             DropdownButtonFormField<SpendingCategory>(
               key: const Key('product_category'),
               initialValue: _category,
+              // Expanded: a long category name at a large font is cut, not overflowing.
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Kategori'),
               items: [
                 for (final c in SpendingCategory.values)
-                  DropdownMenuItem(value: c, child: Text(c.label)),
+                  DropdownMenuItem(
+                    value: c,
+                    child: Text(c.label, overflow: TextOverflow.ellipsis),
+                  ),
               ],
               onChanged: (c) => setState(() => _category = c),
             ),

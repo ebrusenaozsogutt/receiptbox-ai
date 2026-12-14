@@ -55,7 +55,10 @@ void main() {
     test('everything HIGH and a known merchant: nothing is flagged', () {
       final form = ReviewForm.fromExtraction(_result(), _payload());
 
-      expect(form.merchant, 'Migros'); // the known merchant's name, not the raw text
+      expect(
+        form.merchant,
+        'Migros',
+      ); // the known merchant's name, not the raw text
       expect(form.date, DateTime(2026, 11, 14));
       expect(form.time, const TimeOfDay(hour: 18, minute: 42));
       expect(form.totalMinor, 27030);
@@ -95,14 +98,31 @@ void main() {
 
     test('missing values are flagged, and a missing time is simply empty', () {
       final form = ReviewForm.fromExtraction(
-        _result(merchant: null, merchantMatch: 'NONE', merchantName: null, date: null, time: null, totalMinor: null),
+        _result(
+          merchant: null,
+          merchantMatch: 'NONE',
+          merchantName: null,
+          date: null,
+          time: null,
+          totalMinor: null,
+        ),
         _payload(),
       );
 
       expect(form.merchant, '');
-      expect(form.date, DateTime(2026, 11, 18)); // falls back to the capture date
+      expect(
+        form.date,
+        DateTime(2026, 11, 18),
+      ); // falls back to the capture date
       expect(form.time, isNull);
-      expect(form.flagged, containsAll({ReviewField.merchant, ReviewField.date, ReviewField.total}));
+      expect(
+        form.flagged,
+        containsAll({
+          ReviewField.merchant,
+          ReviewField.date,
+          ReviewField.total,
+        }),
+      );
       expect(form.flagged, isNot(contains(ReviewField.time)));
       expect(form.canSave, isFalse);
     });
@@ -136,6 +156,61 @@ void main() {
     });
   });
 
+  test('the discount and the separate VAT are read from the extraction', () {
+    Map<String, dynamic> json(Map<String, dynamic> extra) => {
+      'observation_id': 'obs-1',
+      'extraction': {
+        'merchant_raw': 'X',
+        'date': null,
+        'total': '120.00',
+        'items': <dynamic>[],
+        ...extra,
+      },
+      'confidence': <String, dynamic>{},
+      'suggestions': {
+        'merchant': {'match': 'NONE'},
+        'category': {'key': 'OTHER', 'source': 'FALLBACK'},
+      },
+    };
+    final both = ExtractionResult.fromJson(
+      json({'discount_total': '649.50', 'vat_added': '20.00'}),
+      usedQr: false,
+    );
+    expect(both.discountMinor, 64950);
+    expect(both.vatAddedMinor, 2000);
+    // An older answer (or a pending receipt saved before P-121) has neither.
+    final none = ExtractionResult.fromJson(json({}), usedQr: false);
+    expect(none.discountMinor, 0);
+    expect(none.vatAddedMinor, isNull);
+  });
+
+  // DECISIONS P-121: counted like the backend (real receipts 2026-12-13).
+  group('itemsSumCheck with what the server counted besides the lines', () {
+    const lines = [
+      EditableLine(name: 'YAS PASTA', totalMinor: 129900),
+      EditableLine(name: 'POHACA', totalMinor: 8000),
+      EditableLine(name: 'MICH MICH', totalMinor: 8995),
+    ];
+
+    test('a discount line is taken off', () {
+      expect(itemsSumCheck(lines, 81945), SumCheck.differs);
+      expect(
+        itemsSumCheck(lines, 81945, discountMinor: 64950),
+        SumCheck.matches,
+      );
+      expect(itemsSumMinor(lines, discountMinor: 64950), 81945);
+    });
+
+    test('the VAT printed apart is added', () {
+      const beforeVat = [EditableLine(name: 'VIDA SETI', totalMinor: 10000)];
+      expect(itemsSumCheck(beforeVat, 12000), SumCheck.differs);
+      expect(
+        itemsSumCheck(beforeVat, 12000, vatAddedMinor: 2000),
+        SumCheck.matches,
+      );
+    });
+  });
+
   group('itemsSumCheck', () {
     const lines = [
       EditableLine(name: 'a', totalMinor: 10000),
@@ -148,7 +223,10 @@ void main() {
 
     test('a small rounding difference is tolerated (0,05 TL or 1%)', () {
       expect(itemsSumCheck(lines, 27035), SumCheck.matches);
-      expect(itemsSumCheck(lines, 27030 + 270), SumCheck.matches); // 1% of the total
+      expect(
+        itemsSumCheck(lines, 27030 + 270),
+        SumCheck.matches,
+      ); // 1% of the total
     });
 
     test('a bigger difference is reported', () {

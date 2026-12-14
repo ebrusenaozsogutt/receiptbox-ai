@@ -32,6 +32,7 @@ import 'reminder_fakes.dart';
 import 'purchase_fakes.dart';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:receiptbox/core/theme/app_dimens.dart';
 import 'package:receiptbox/core/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -253,9 +254,13 @@ class TestApp {
   ];
 
   /// A fresh app (as after killing and restarting it) sharing the same "device" storage.
-  Widget app({List<Override> extraOverrides = const []}) => ProviderScope(
+  /// [maxTextScale]: the layout stress test lifts the app's font cap to test the real layouts.
+  Widget app({
+    List<Override> extraOverrides = const [],
+    double maxTextScale = AppSizes.appMaxTextScale,
+  }) => ProviderScope(
     overrides: [...overrides, ...extraOverrides],
-    child: const ReceiptBoxApp(),
+    child: ReceiptBoxApp(maxTextScale: maxTextScale),
   );
 
   /// One screen on its own (no router), with the real theme and Turkish localization.

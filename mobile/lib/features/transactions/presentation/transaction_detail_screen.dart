@@ -10,6 +10,7 @@ import '../../../core/utils/date_format.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/split_row.dart';
 import '../../capture/presentation/review/review_widgets.dart';
 import '../../installments/data/installment_providers.dart';
 import '../../installments/domain/installment_models.dart';
@@ -201,7 +202,9 @@ class _DetailBody extends ConsumerWidget {
                 children: [
                   CategoryDot(color: category.color),
                   const SizedBox(width: AppSpacing.s),
-                  Text(category.label, style: AppTextStyles.body),
+                  Flexible(
+                    child: Text(category.label, style: AppTextStyles.body),
+                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.xs),
@@ -314,20 +317,17 @@ class _DetailBody extends ConsumerWidget {
                     decoration: const BoxDecoration(
                       border: Border(top: BorderSide(color: AppColors.border)),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: LineNameWithQuantity(
-                            name: line.name,
-                            quantity: line.quantityLabel,
-                          ),
-                        ),
-                        if (line.totalMinor != null)
-                          Text(
-                            formatMoneyTl(line.totalMinor!),
-                            style: AppTextStyles.bodyStrong,
-                          ),
-                      ],
+                    child: SplitRow(
+                      start: LineNameWithQuantity(
+                        name: line.name,
+                        quantity: line.quantityLabel,
+                      ),
+                      end: line.totalMinor == null
+                          ? const SizedBox.shrink()
+                          : Text(
+                              formatMoneyTl(line.totalMinor!),
+                              style: AppTextStyles.bodyStrong,
+                            ),
                     ),
                   ),
               ],
@@ -464,15 +464,13 @@ class _PlanCard extends ConsumerWidget {
     final api = ref.read(transactionsApiProvider);
     if (plan == null) {
       return _Card(
-        child: Row(
-          children: [
-            Expanded(child: Text('Taksit', style: AppTextStyles.titleS)),
-            TextButton(
-              key: const Key('plan_add'),
-              onPressed: () => _setCount(context, ref, 3),
-              child: const Text('Taksitli yap'),
-            ),
-          ],
+        child: SplitRow(
+          start: Text('Taksit', style: AppTextStyles.titleS),
+          end: TextButton(
+            key: const Key('plan_add'),
+            onPressed: () => _setCount(context, ref, 3),
+            child: const Text('Taksitli yap'),
+          ),
         ),
       );
     }
@@ -481,15 +479,14 @@ class _PlanCard extends ConsumerWidget {
         key: const Key('plan_card'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: AppSpacing.s,
+            runSpacing: AppSpacing.xxs,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text('Taksit', style: AppTextStyles.titleS),
-              const SizedBox(width: AppSpacing.s),
               InstallmentBadge(label: '${plan.count} TAKSİT'),
-              if (detail.purchase.isEstimated) ...[
-                const SizedBox(width: AppSpacing.s),
-                const EstimatedBadge(),
-              ],
+              if (detail.purchase.isEstimated) const EstimatedBadge(),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),

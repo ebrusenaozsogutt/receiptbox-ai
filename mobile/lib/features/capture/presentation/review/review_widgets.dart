@@ -8,6 +8,7 @@ import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/review_badge.dart';
+import '../../../../core/widgets/split_row.dart';
 import '../../../transactions/domain/purchase_models.dart';
 import '../../../transactions/domain/spending_category.dart';
 import '../../domain/review_form.dart';
@@ -78,13 +79,7 @@ class ReviewFieldBox extends StatelessWidget {
               borderRadius: AppRadius.control,
               border: Border.all(color: AppColors.border),
             ),
-            child: Row(
-              children: [
-                Expanded(child: child),
-                const SizedBox(width: AppSpacing.s),
-                end,
-              ],
-            ),
+            child: SplitRow(start: child, end: end),
           ),
         ),
       ],
@@ -472,7 +467,13 @@ class ItemsCard extends StatefulWidget {
     required this.totalMinor,
     required this.flagged,
     required this.onChanged,
+    this.discountMinor = 0,
+    this.vatAddedMinor,
   });
+
+  /// Counted in the sum check and shown under it (DECISIONS P-121).
+  final int discountMinor;
+  final int? vatAddedMinor;
 
   final List<EditableLine> lines;
   final int? totalMinor;
@@ -505,41 +506,38 @@ class _ItemsCardState extends State<ItemsCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  key: const Key('items_toggle'),
-                  onTap: () => setState(() => _expanded = !_expanded),
-                  child: Row(
-                    children: [
-                      Text(
-                        'Kalemler (${lines.length})',
-                        style: AppTextStyles.titleS,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Icon(
-                        _expanded ? Icons.expand_less : Icons.expand_more,
-                        size: AppSizes.icon,
-                        color: AppColors.textMuted,
-                      ),
-                      if (widget.flagged) ...[
-                        const SizedBox(width: AppSpacing.s),
-                        const ReviewBadge(),
-                      ],
-                    ],
+          // Title, arrow and KONTROL ET wrap onto a second line, and "Düzenle" moves under
+          // them, when they do not fit (owner report 2026-12-13: they overlapped).
+          SplitRow(
+            start: InkWell(
+              key: const Key('items_toggle'),
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xxs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'Kalemler (${lines.length})',
+                    style: AppTextStyles.titleS,
                   ),
-                ),
+                  Icon(
+                    _expanded ? Icons.expand_less : Icons.expand_more,
+                    size: AppSizes.icon,
+                    color: AppColors.textMuted,
+                  ),
+                  if (widget.flagged) const ReviewBadge(),
+                ],
               ),
-              TextButton(
-                key: const Key('items_edit'),
-                onPressed: () => setState(() {
-                  _editing = !_editing;
-                  _expanded = true;
-                }),
-                child: Text(_editing ? 'Bitti' : 'Düzenle'),
-              ),
-            ],
+            ),
+            end: TextButton(
+              key: const Key('items_edit'),
+              onPressed: () => setState(() {
+                _editing = !_editing;
+                _expanded = true;
+              }),
+              child: Text(_editing ? 'Bitti' : 'Düzenle'),
+            ),
           ),
           if (_expanded) ...[
             if (lines.isEmpty)
@@ -639,7 +637,12 @@ class _ItemsCardState extends State<ItemsCard> {
   }
 
   Widget _sumCheck() {
-    final check = itemsSumCheck(widget.lines, widget.totalMinor);
+    final check = itemsSumCheck(
+      widget.lines,
+      widget.totalMinor,
+      discountMinor: widget.discountMinor,
+      vatAddedMinor: widget.vatAddedMinor,
+    );
     if (check == SumCheck.none) return const SizedBox.shrink();
     final ok = check == SumCheck.matches;
     final text = switch (check) {
@@ -650,22 +653,42 @@ class _ItemsCardState extends State<ItemsCard> {
       _ => 'Bazı kalemlerin tutarı yok; toplam kontrol edilemedi',
     };
     final color = ok ? AppColors.success : AppColors.warning;
+    final muted = AppTextStyles.bodyS.copyWith(color: AppColors.textMuted);
     return Padding(
       key: const Key('items_sum_check'),
       padding: const EdgeInsets.only(top: AppSpacing.m),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            ok ? Icons.check : Icons.warning_amber_rounded,
-            size: AppSizes.iconS - 2,
-            color: color,
-          ),
-          const SizedBox(width: AppSpacing.s),
-          Expanded(
-            child: Text(
-              text,
-              style: AppTextStyles.bodyS.copyWith(color: color),
+          // What was counted besides the lines, so the check can be followed by hand.
+          if (widget.discountMinor > 0)
+            Text(
+              'İndirimler: -${formatMoneyTl(widget.discountMinor)}',
+              key: const Key('items_discount'),
+              style: muted,
             ),
+          if ((widget.vatAddedMinor ?? 0) > 0)
+            Text(
+              'Kalemlere ayrıca eklenen KDV: '
+              '+${formatMoneyTl(widget.vatAddedMinor!)}',
+              key: const Key('items_vat'),
+              style: muted,
+            ),
+          Row(
+            children: [
+              Icon(
+                ok ? Icons.check : Icons.warning_amber_rounded,
+                size: AppSizes.iconS - 2,
+                color: color,
+              ),
+              const SizedBox(width: AppSpacing.s),
+              Expanded(
+                child: Text(
+                  text,
+                  style: AppTextStyles.bodyS.copyWith(color: color),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -673,7 +696,11 @@ class _ItemsCardState extends State<ItemsCard> {
   }
 
   String _difference() {
-    final sum = widget.lines.fold<int>(0, (s, l) => s + (l.totalMinor ?? 0));
+    final sum = itemsSumMinor(
+      widget.lines,
+      discountMinor: widget.discountMinor,
+      vatAddedMinor: widget.vatAddedMinor,
+    );
     return formatMoneyTl((sum - widget.totalMinor!).abs());
   }
 }

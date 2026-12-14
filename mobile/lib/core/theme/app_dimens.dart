@@ -84,6 +84,10 @@ class AppSizes {
   /// fit in five slots on a narrow phone.
   static const double navMaxTextScale = 1.2;
 
+  /// Largest system text scale the whole app follows (DECISIONS P-120): a safety net for screens
+  /// and dialogs the layout stress test does not open. The main screens are tested at x2.0.
+  static const double appMaxTextScale = 1.6;
+
   static const double progressThickness = 3;
   static const double progressSize = 28;
   static const double contentMaxWidth = 480; // keeps forms readable on tablets
@@ -107,7 +111,10 @@ class AppSizes {
   static const double receiptThumbHeight = 72;
   static const double categoryDot = 10;
   static const double monthStripItem = 60; // one month in the home month strip
-  static const double monthStripHeight = 56;
+  static const double monthStripHeight =
+      56; // the least height; grows with the font
+  static const double monthStripItemMax =
+      200; // the widest a month gets with a large font
   static const double fieldCheck =
       18; // green check / chevron at the end of a field
   static const double actionBarHeight = 80;

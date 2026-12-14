@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'core/storage/settings_store.dart';
+import 'core/theme/app_dimens.dart';
 import 'core/theme/app_theme.dart';
 import 'features/analytics/presentation/analytics_screen.dart';
 import 'features/analytics/presentation/budgets_screen.dart';
@@ -252,7 +253,14 @@ GoRouter router(Ref ref) {
 }
 
 class ReceiptBoxApp extends ConsumerWidget {
-  const ReceiptBoxApp({super.key});
+  const ReceiptBoxApp({
+    super.key,
+    this.maxTextScale = AppSizes.appMaxTextScale,
+  });
+
+  /// The largest system font scale the app follows (DECISIONS P-120). Only a safety net: the
+  /// main screens are tested without it, at x2.0 (`test/layout_stress_test.dart`).
+  final double maxTextScale;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -263,9 +271,12 @@ class ReceiptBoxApp extends ConsumerWidget {
       title: 'ReceiptBox AI',
       routerConfig: router,
       // Local reminders (P13): sync on sign-in, resume and changes; open tapped ones.
-      builder: (context, child) => ReminderBootstrap(
-        router: router,
-        child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: maxTextScale,
+        child: ReminderBootstrap(
+          router: router,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       theme: AppTheme.light(),
       // Turkish is the only UI language.

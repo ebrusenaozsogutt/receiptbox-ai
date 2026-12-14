@@ -8,6 +8,8 @@ import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/money_format.dart';
+import '../../../core/widgets/labeled_bars.dart';
+import '../../../core/widgets/split_row.dart';
 import '../../analytics/data/analytics_providers.dart';
 import '../../analytics/domain/analytics_models.dart';
 import '../../capture/presentation/review/review_widgets.dart' show CategoryDot;
@@ -22,12 +24,12 @@ String percentTr(double value) =>
 
 /// "↑ %8,8 · Ekim'e göre +1.520 TL", or a sentence when there is nothing to compare with.
 String changeLabel(SpendingSummary spending) {
-  final pct = spending.changePct;
-  if (pct == null) {
+  if (spending.changePct == null) {
     return spending.totalMinor == 0
         ? 'Bu ay henüz harcama yok'
         : '${monthDativeTr(spending.previousMonth)} göre karşılaştırma yok';
   }
+  final pct = shownChangePct(spending.changePct, spending.previousTotalMinor);
   final change = spending.changeMinor;
   final arrow = change > 0
       ? '↑'
@@ -35,7 +37,8 @@ String changeLabel(SpendingSummary spending) {
       ? '↓'
       : '→';
   final sign = change > 0 ? '+' : '';
-  return '$arrow ${percentTr(pct)} · ${monthDativeTr(spending.previousMonth)} '
+  final percent = pct == null ? '' : '${percentTr(pct)} · ';
+  return '$arrow $percent${monthDativeTr(spending.previousMonth)} '
       'göre $sign${formatMoneyWholeTl(change)}';
 }
 
@@ -306,21 +309,23 @@ class CategoryBreakdown extends StatelessWidget {
             Column(
               key: Key('home_category_${row.category.key}'),
               children: [
-                Row(
-                  children: [
-                    CategoryDot(color: row.category.color),
-                    const SizedBox(width: AppSpacing.s),
-                    Expanded(
-                      child: Text(
-                        row.category.label,
-                        style: AppTextStyles.body,
+                SplitRow(
+                  start: Row(
+                    children: [
+                      CategoryDot(color: row.category.color),
+                      const SizedBox(width: AppSpacing.s),
+                      Expanded(
+                        child: Text(
+                          row.category.label,
+                          style: AppTextStyles.body,
+                        ),
                       ),
-                    ),
-                    Text(
-                      formatMoneyWholeTl(row.totalMinor),
-                      style: AppTextStyles.bodyStrong,
-                    ),
-                  ],
+                    ],
+                  ),
+                  end: Text(
+                    formatMoneyWholeTl(row.totalMinor),
+                    style: AppTextStyles.bodyStrong,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 ProgressTrack(
@@ -449,30 +454,24 @@ class _DeadlineRow extends StatelessWidget {
               ? null
               : const Border(top: BorderSide(color: AppColors.border)),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DeadlineBadge(kind: kind),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(product.name, style: AppTextStyles.bodyStrong),
-                  Text(
-                    [?product.merchant, '$what $day'].join(' · '),
-                    style: AppTextStyles.bodyS.copyWith(
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ],
+        child: SplitRow(
+          gap: AppSpacing.m,
+          start: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DeadlineBadge(kind: kind),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(product.name, style: AppTextStyles.bodyStrong),
+              Text(
+                [?product.merchant, '$what $day'].join(' · '),
+                style: AppTextStyles.bodyS.copyWith(color: AppColors.textMuted),
               ),
-            ),
-            const SizedBox(width: AppSpacing.m),
-            Text(
-              daysLeftLabel(product.daysLeft),
-              style: AppTextStyles.titleS.copyWith(color: kind.foreground),
-            ),
-          ],
+            ],
+          ),
+          end: Text(
+            daysLeftLabel(product.daysLeft),
+            style: AppTextStyles.titleS.copyWith(color: kind.foreground),
+          ),
         ),
       ),
     );
@@ -507,20 +506,17 @@ class _BudgetRow extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${budget.category.label} bütçesi',
-                    style: AppTextStyles.bodyStrong,
-                  ),
-                ),
-                Text(
-                  '%${budget.pct} · ${formatMoneyWholeTl(budget.spentMinor).replaceAll(' TL', '')}'
-                  ' / ${formatMoneyWholeTl(budget.limitMinor)}',
-                  style: AppTextStyles.bodyS.copyWith(color: color),
-                ),
-              ],
+            SplitRow(
+              start: Text(
+                '${budget.category.label} bütçesi',
+                style: AppTextStyles.bodyStrong,
+              ),
+              end: Text(
+                '${budgetPctLabel(budget.pct)} · '
+                '${formatMoneyWholeTl(budget.spentMinor).replaceAll(' TL', '')}'
+                ' / ${formatMoneyWholeTl(budget.limitMinor)}',
+                style: AppTextStyles.bodyS.copyWith(color: color),
+              ),
             ),
             const SizedBox(height: AppSpacing.s),
             ProgressTrack(
@@ -583,39 +579,35 @@ class _PaymentsDueCardState extends ConsumerState<PaymentsDueCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: AppTextStyles.titleM),
-                    const SizedBox(height: AppSpacing.xxxs),
-                    Text(
-                      shown == null
-                          ? (other!.hasError
-                                ? 'Ödemeler yüklenemedi'
-                                : 'Yükleniyor…')
-                          : payments.isEmpty
-                          ? 'Taksit yok'
-                          : '${payments.length} taksit',
-                      style: AppTextStyles.bodyS.copyWith(
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (shown != null)
+          SplitRow(
+            start: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppTextStyles.titleM),
+                const SizedBox(height: AppSpacing.xxxs),
                 Text(
-                  formatMoneyTl(shown.dueTotalMinor),
-                  key: const Key('home_due_total'),
-                  style: AppTextStyles.titleM.copyWith(
-                    color: AppColors.primary,
+                  shown == null
+                      ? (other!.hasError
+                            ? 'Ödemeler yüklenemedi'
+                            : 'Yükleniyor…')
+                      : payments.isEmpty
+                      ? 'Taksit yok'
+                      : '${payments.length} taksit',
+                  style: AppTextStyles.bodyS.copyWith(
+                    color: AppColors.textMuted,
                   ),
                 ),
-            ],
+              ],
+            ),
+            end: shown == null
+                ? const SizedBox.shrink()
+                : Text(
+                    formatMoneyTl(shown.dueTotalMinor),
+                    key: const Key('home_due_total'),
+                    style: AppTextStyles.titleM.copyWith(
+                      color: AppColors.primary,
+                    ),
+                  ),
           ),
           for (final payment in payments) ...[
             const SizedBox(height: AppSpacing.m),
@@ -668,29 +660,30 @@ class _PaymentRow extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.m),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  payment.merchant,
-                  style: AppTextStyles.bodyStrong,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  '$what · ${payment.seq}/${payment.count}'
-                  '${payment.isEstimated ? ' · tahmini' : ''}',
-                  style: AppTextStyles.bodyS.copyWith(
-                    color: AppColors.textMuted,
+            child: SplitRow(
+              start: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    payment.merchant,
+                    style: AppTextStyles.bodyStrong,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
+                  Text(
+                    '$what · ${payment.seq}/${payment.count}'
+                    '${payment.isEstimated ? ' · tahmini' : ''}',
+                    style: AppTextStyles.bodyS.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              end: Text(
+                formatMoneyTl(payment.amountMinor),
+                style: AppTextStyles.bodyStrong,
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.s),
-          Text(
-            formatMoneyTl(payment.amountMinor),
-            style: AppTextStyles.bodyStrong,
           ),
         ],
       ),
@@ -713,10 +706,6 @@ class _NextMonths extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final largest = months.fold<int>(
-      0,
-      (m, e) => e.totalMinor > m ? e.totalMinor : m,
-    );
     return Container(
       padding: const EdgeInsets.only(top: AppSpacing.s),
       decoration: const BoxDecoration(
@@ -730,53 +719,20 @@ class _NextMonths extends StatelessWidget {
             style: AppTextStyles.label.copyWith(color: AppColors.textMuted),
           ),
           const SizedBox(height: AppSpacing.s),
-          SizedBox(
-            height: AppSizes.chartBarMaxHeight + AppSpacing.xs + AppSpacing.l,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < months.length; i++)
-                  InkWell(
-                    key: Key('home_chart_bar_$i'),
-                    borderRadius: AppRadius.control,
-                    onTap: () => onSelected(months[i].month),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Tooltip(
-                          message: formatMoneyTl(months[i].totalMinor),
-                          child: Container(
-                            width: AppSizes.chartBarWidth,
-                            height: largest <= 0
-                                ? 0
-                                : AppSizes.chartBarMaxHeight *
-                                      months[i].totalMinor /
-                                      largest,
-                            decoration: BoxDecoration(
-                              color: isSameMonth(months[i].month, selected)
-                                  ? AppColors.primary
-                                  : AppColors.primarySoft,
-                              borderRadius: BorderRadius.vertical(
-                                top: Radius.circular(AppRadius.chartBar),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          formatMonthShortTr(months[i].month),
-                          style: AppTextStyles.caption.copyWith(
-                            color: isSameMonth(months[i].month, selected)
-                                ? AppColors.primary
-                                : AppColors.textSubtle,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+          LabeledBars(
+            keyPrefix: 'home_chart_bar_',
+            barWidth: AppSizes.chartBarWidth,
+            highlightLabels: true,
+            bars: [
+              for (final m in months)
+                LabeledBar(
+                  label: formatMonthShortTr(m.month),
+                  value: m.totalMinor,
+                  tooltip: formatMoneyTl(m.totalMinor),
+                ),
+            ],
+            isHighlighted: (i) => isSameMonth(months[i].month, selected),
+            onTap: (i) => onSelected(months[i].month),
           ),
         ],
       ),
@@ -844,12 +800,15 @@ class _MonthStripState extends State<MonthStrip> {
     super.dispose();
   }
 
+  /// The width of one month: grows with the system font (owner report 2026-12-13).
+  double _itemWidth = AppSizes.monthStripItem;
+
   void _center({required bool animate}) {
     if (!mounted || !_controller.hasClients) return;
     final position = _controller.position;
     final target =
-        (_indexOf(widget.selected) * AppSizes.monthStripItem -
-                (position.viewportDimension - AppSizes.monthStripItem) / 2)
+        (_indexOf(widget.selected) * _itemWidth -
+                (position.viewportDimension - _itemWidth) / 2)
             .clamp(0.0, position.maxScrollExtent);
     if (animate) {
       _controller.animateTo(
@@ -864,49 +823,64 @@ class _MonthStripState extends State<MonthStrip> {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: AppSizes.monthStripHeight,
-      child: ListView.builder(
-        key: const Key('home_month_strip'),
-        controller: _controller,
-        scrollDirection: Axis.horizontal,
-        itemExtent: AppSizes.monthStripItem,
-        itemCount: _count,
-        itemBuilder: (context, index) {
-          final month = _monthAt(index);
-          final selected = isSameMonth(month, widget.selected);
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
-            child: Material(
-              color: selected ? AppColors.primary : AppColors.surface,
-              borderRadius: AppRadius.control,
-              child: InkWell(
-                key: Key('month_${monthToApi(month)}'),
-                borderRadius: AppRadius.control,
-                onTap: selected ? null : () => widget.onSelected(month),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      formatMonthShortTr(month),
-                      style: AppTextStyles.label.copyWith(
-                        color: selected ? AppColors.onPrimary : AppColors.text,
-                      ),
+    _itemWidth = MediaQuery.textScalerOf(context)
+        .scale(AppSizes.monthStripItem)
+        .clamp(AppSizes.monthStripItem, AppSizes.monthStripItemMax);
+    // A scroll view around a row (not a list with a fixed height): the strip is as tall as
+    // its text needs.
+    return SingleChildScrollView(
+      key: const Key('home_month_strip'),
+      controller: _controller,
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var index = 0; index < _count; index++)
+            SizedBox(width: _itemWidth, child: _month(_monthAt(index))),
+        ],
+      ),
+    );
+  }
+
+  Widget _month(DateTime month) {
+    final selected = isSameMonth(month, widget.selected);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+      child: Material(
+        color: selected ? AppColors.primary : AppColors.surface,
+        borderRadius: AppRadius.control,
+        child: InkWell(
+          key: Key('month_${monthToApi(month)}'),
+          borderRadius: AppRadius.control,
+          onTap: selected ? null : () => widget.onSelected(month),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppSizes.monthStripHeight,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    formatMonthShortTr(month),
+                    style: AppTextStyles.label.copyWith(
+                      color: selected ? AppColors.onPrimary : AppColors.text,
                     ),
-                    Text(
-                      '${month.year}',
-                      style: AppTextStyles.caption.copyWith(
-                        color: selected
-                            ? AppColors.onPrimary
-                            : AppColors.textSubtle,
-                      ),
+                  ),
+                  Text(
+                    '${month.year}',
+                    style: AppTextStyles.caption.copyWith(
+                      color: selected
+                          ? AppColors.onPrimary
+                          : AppColors.textSubtle,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
