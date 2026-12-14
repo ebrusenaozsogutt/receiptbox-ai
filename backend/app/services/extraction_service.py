@@ -307,6 +307,8 @@ class ExtractionService:
             ],
             discount_total=Decimal(discount_minor).scaleb(-2) if discount_minor else None,
             vat_added=None if vat_added_minor is None else Decimal(vat_added_minor).scaleb(-2),
+            installment_amount=llm.extraction.installment_amount if llm else None,
+            installment_total_payable=llm.extraction.installment_total_payable if llm else None,
         )
         return extraction, {name: confidence[name] for name in FIELDS}, items
 

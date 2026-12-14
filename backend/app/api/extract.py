@@ -137,6 +137,13 @@ async def extract_bank_screenshot(
                 installment_seq=item.row.installment_seq,
                 installment_count=item.row.installment_count,
                 is_pending=item.row.is_pending,
+                original_purchase_date=item.row.original_purchase_date,
+                plan_total_minor=(
+                    item.row.installment_count * item.row.amount_minor
+                    if item.row.installment_count and item.row.installment_seq
+                    else None
+                ),
+                is_future=item.row.is_future,
                 status=item.status.value,  # type: ignore[arg-type]
                 possible_refund=item.row.kind == "REFUND",
                 confidence=item.row.confidence,

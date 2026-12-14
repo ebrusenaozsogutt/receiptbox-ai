@@ -97,10 +97,12 @@ class InstallmentPreviewOut(BaseModel):
     """What the bank import review shows on a row with an installment marker (nothing is stored).
 
     LINK: it will be the k-th payment of `transaction`. ESTIMATE: no plan fits, an estimated
-    purchase will be made. ASK: several plans fit equally, the user will be asked. SUGGEST: a row
-    without a marker that may be one payment of `transaction` (the user will be asked)."""
+    purchase will be made. SAME_PLAN: another row of the same purchase on this screenshot makes
+    that estimate, this row joins its plan (P-124). ASK: several plans fit equally, the user will
+    be asked. SUGGEST: a row without a marker that may be one payment of `transaction` (the user
+    will be asked). (DUPLICATE is internal: such a row is returned with status DUPLICATE.)"""
 
-    state: Literal["LINK", "ESTIMATE", "ASK", "SUGGEST"]
+    state: Literal["LINK", "ESTIMATE", "SAME_PLAN", "ASK", "SUGGEST", "DUPLICATE"]
     seq: int
     count: int
     transaction: MatchTransactionOut | None = None

@@ -1,3 +1,6 @@
+import 'package:intl/intl.dart';
+
+import '../../../core/utils/money_format.dart';
 import '../../installments/domain/installment_models.dart';
 import '../../matching/domain/match_models.dart';
 import '../../transactions/domain/spending_category.dart';
@@ -35,6 +38,9 @@ class BankRow {
     required this.category,
     this.match,
     this.installment,
+    this.originalPurchaseDate,
+    this.planTotalMinor,
+    this.isFuture = false,
   });
 
   final String observationId;
@@ -62,6 +68,16 @@ class BankRow {
   /// P10: what an installment row will become (a payment of a plan, an estimated purchase ...).
   final InstallmentPreview? installment;
 
+  /// P-124: the date of the purchase this installment belongs to, when the bank prints it
+  /// ("19/11 MAĞAZA 02.Tak ŞEHİR").
+  final DateTime? originalPurchaseDate;
+
+  /// n x the row's amount (computed by the server): the purchase total the row implies.
+  final int? planTotalMinor;
+
+  /// P-123: dated after the screenshot: an upcoming installment ("Gelecek ödeme"), not spending.
+  final bool isFuture;
+
   /// A purchase that can be saved now.
   bool get isSelectable => kind == BankRowKind.purchase && !isDuplicate;
 
@@ -77,11 +93,30 @@ class BankRow {
     return seq == null ? '$count taksit' : '$seq/$count';
   }
 
+  /// "Taksit 2/4 · asıl alışveriş 19 Kas 2026 · 102.000 TL", or null for a row that is not one
+  /// installment of a known plan.
+  String? get installmentDetail {
+    final seq = installmentSeq;
+    final count = installmentCount;
+    if (seq == null || count == null) return null;
+    final original = originalPurchaseDate;
+    final total = planTotalMinor;
+    if (original == null && total == null) return null;
+    return [
+      'Taksit $seq/$count',
+      if (original != null)
+        'asıl alışveriş ${DateFormat('d MMM yyyy', 'tr_TR').format(original)}',
+      if (total != null)
+        total % 100 == 0 ? formatMoneyWholeTl(total) : formatMoneyTl(total),
+    ].join(' · ');
+  }
+
   factory BankRow.fromJson(Map<String, dynamic> json) {
     final suggestions = json['suggestions'] as Map<String, dynamic>?;
     final categoryKey =
         (suggestions?['category'] as Map<String, dynamic>?)?['key'] as String?;
     final dateText = json['date'] as String?;
+    final originalText = json['original_purchase_date'] as String?;
     return BankRow(
       observationId: json['observation_id'] as String,
       merchant: json['merchant_raw'] as String,
@@ -109,6 +144,11 @@ class BankRow {
           : InstallmentPreview.fromJson(
               json['installment'] as Map<String, dynamic>,
             ),
+      originalPurchaseDate: originalText == null
+          ? null
+          : DateTime.parse(originalText),
+      planTotalMinor: json['plan_total_minor'] as int?,
+      isFuture: json['is_future'] as bool? ?? false,
     );
   }
 }

@@ -542,10 +542,11 @@ def test_installment_count_must_follow_the_taksit_marker() -> None:
 
 
 def test_an_installment_count_that_is_not_in_the_text_is_dropped() -> None:
+    # P-125: the model's 9 is not taken; the count the slip prints is (MEDIUM: they disagreed)
     result = check(raw(installment_count=9), TEXT + "TAKSIT SAYISI : 6\n")
-    assert result.extraction.installment_count is None
-    assert result.confidence["installment_count"] == Confidence.LOW
-    assert "installment_not_in_text" in result.issues
+    assert result.extraction.installment_count == 6
+    assert result.confidence["installment_count"] == Confidence.MEDIUM
+    assert "installment_count_corrected" in result.issues
 
     no_marker = check(raw(installment_count=6))
     assert no_marker.extraction.installment_count is None

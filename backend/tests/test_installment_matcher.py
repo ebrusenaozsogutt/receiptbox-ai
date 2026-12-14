@@ -219,6 +219,7 @@ def test_the_stored_features_have_the_documented_keys() -> None:
         "statement_month_offset",
         "purchase_date_diff_days",
         "date_ok",
+        "original_date_diff_days",
         "payment_free",
         "plan_is_estimated",
         "seq",
@@ -256,6 +257,64 @@ def test_an_estimate_of_the_first_installment_starts_this_month() -> None:
     )
     assert estimate.purchase_date == date(2026, 11, 11)
     assert estimate.first_due_month == date(2026, 11, 1)
+
+
+def ziraat_row(
+    amount: int, seq: int, count: int, on: date, original: date, capture: date = date(2026, 12, 12)
+) -> InstallmentRow:
+    """P-124: "19/11 ORNEK SUT URUNLERI 02.Tak BURSA", dated the day it is charged."""
+    return InstallmentRow(None, "ORNEK SUT URUNLERI", amount, seq, count, on, capture, original)
+
+
+def test_an_estimate_from_a_row_with_the_original_date_uses_that_date() -> None:
+    """2/4 charged 19 Dec 2026 of a purchase of 19 Nov: total 4 x amount, first due November."""
+    estimate = estimate_purchase(
+        ziraat_row(1_555_637, 2, 4, date(2026, 12, 19), date(2026, 11, 19)),
+        row_date_is_purchase_date=False,
+    )
+    assert estimate.purchase_date == date(2026, 11, 19)
+    assert estimate.first_due_month == date(2026, 11, 1)
+    assert estimate.total_minor == 6_222_548
+
+
+def test_an_estimate_from_a_future_row_goes_back_to_the_purchase() -> None:
+    """4/4 listed for 19 Feb 2027 (an upcoming installment): the same plan as 2/4."""
+    estimate = estimate_purchase(
+        ziraat_row(1_555_637, 4, 4, date(2027, 2, 19), date(2026, 11, 19)),
+        row_date_is_purchase_date=False,
+    )
+    assert estimate.purchase_date == date(2026, 11, 19)
+    assert estimate.first_due_month == date(2026, 11, 1)
+
+
+def test_a_future_row_links_to_its_plan() -> None:
+    plan_of_19_nov = plan(
+        "ORNEK SUT URUNLERI", date(2026, 11, 19), 6_222_548, 4, date(2026, 11, 1), (2,), True
+    )
+    result = match_installment_row(
+        ziraat_row(1_555_637, 3, 4, date(2027, 1, 19), date(2026, 11, 19)), [plan_of_19_nov]
+    )
+    assert result.outcome == InstallmentOutcome.LINK
+    assert result.best is not None
+    assert result.best.features.original_date_diff_days == 0
+
+
+def test_the_original_date_tells_two_plans_of_one_shop_apart() -> None:
+    """Two purchases at the same shop with the same n and amount (19/11 and 20/10): the row's
+    printed purchase date decides, never a guess between them."""
+    october = plan(
+        "ORNEK SUT URUNLERI", date(2026, 10, 20), 400_000, 4, date(2026, 10, 1), (), True
+    )
+    november = plan(
+        "ORNEK SUT URUNLERI", date(2026, 11, 19), 400_000, 4, date(2026, 11, 1), (), True
+    )
+    # 3/4 of the October purchase is due in December; 2/4 of November too
+    oct_row = ziraat_row(100_000, 3, 4, date(2026, 12, 20), date(2026, 10, 20))
+    result = match_installment_row(oct_row, [october, november])
+    assert result.outcome == InstallmentOutcome.LINK
+    assert result.best is not None and result.best.plan is october
+    nov_features = score_plan(oct_row, november)
+    assert nov_features is not None and not nov_features.eligible
 
 
 # ---- a row without a marker: suggestions only ----------------------------------------

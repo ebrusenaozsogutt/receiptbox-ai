@@ -13,6 +13,7 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any, Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -71,7 +72,13 @@ from app.schemas.transactions import (
 )
 from app.services.budget_service import BudgetService
 from app.services.extraction_service import BUSINESS_TIMEZONE, compute_fingerprint
-from app.services.installment_service import InstallmentService, RowContext, capture_date_of
+from app.services.installment_service import (
+    InstallmentService,
+    RowContext,
+    capture_date_of,
+    is_upcoming,
+    original_date_of,
+)
 from app.services.match_service import Evaluation, MatchService, without_pending
 from app.services.product_service import ProductService
 from app.services.refund_service import RefundService
@@ -244,6 +251,11 @@ class TransactionService:
             if settled.kind == "SUGGESTED":
                 suggested_matches.extend(settled.matches)
                 continue
+            if settled.kind == "DUPLICATE":
+                skipped.append(
+                    BatchSkipped(observation_id=observation.id, reason="ALREADY_IMPORTED")
+                )
+                continue
             detail = await self._detail(user_id, settled.transaction_id)  # type: ignore[arg-type]
             if settled.kind == "MERGED" and settled.merge is not None:
                 detail = detail.model_copy(update={"outcome": "MERGED", "match": settled.merge})
@@ -355,10 +367,12 @@ class TransactionService:
             note=pending.get("note"),
         )
         if pending.get("installment_count"):
+            count = int(pending["installment_count"])
             await self._installments.create_plan(
                 transaction,
-                count=int(pending["installment_count"]),
+                count=count,
                 first_due_month=_pending_month(pending),
+                total_payable_minor=_reading_payable(observation, count, transaction.total_minor),
             )
         observation.status = ObservationStatus.CONFIRMED
         observation.transaction_id = transaction.id
@@ -417,7 +431,12 @@ class TransactionService:
             )
             if installment_count:
                 await self._installments.create_plan(
-                    transaction, count=installment_count, first_due_month=first_due_month
+                    transaction,
+                    count=installment_count,
+                    first_due_month=first_due_month,
+                    total_payable_minor=_reading_payable(
+                        observation, installment_count, transaction.total_minor
+                    ),
                 )
             observation.status = ObservationStatus.CONFIRMED
             observation.transaction_id = transaction.id
@@ -466,6 +485,7 @@ class TransactionService:
                 count=observation.installment_count,
                 row_date=fields.purchase_date,
                 capture_date=capture_date_of(observation, self._today()),
+                original_purchase_date=original_date_of(observation),
             ),
             fields.merchant_id,
         )
@@ -489,6 +509,10 @@ class TransactionService:
             payment = await self._installments.link_payment(observation, plan, seq)
             decisions[match.best.plan.transaction_id].installment_payment_id = payment.id
             return _Settled("LINKED", plan.transaction_id, seq=seq, count=count)
+        if match.outcome == InstallmentOutcome.ALREADY_LINKED and match.best is not None:
+            # P-124: this installment already has its bank row: nothing new is made
+            observation.status = ObservationStatus.DUPLICATE
+            return _Settled("DUPLICATE", match.best.plan.transaction_id, seq=seq, count=count)
         if match.outcome == InstallmentOutcome.AMBIGUOUS:
             self._matching.hold(
                 observation,
@@ -535,6 +559,9 @@ class TransactionService:
             count=estimate.count,
             first_due_month=estimate.first_due_month,
             inferred_before=estimate.seq,
+            capture_month=(
+                capture_date_of(observation, self._today()) if is_upcoming(observation) else None
+            ),
         )
         await self._installments.link_payment(observation, plan, estimate.seq)
         return transaction
@@ -927,7 +954,7 @@ class _Settled:
     """What happened to one observation that was confirmed: a purchase was CREATED, it was MERGED
     into one the user already had, or a SUGGESTED merge waits for the user's answer."""
 
-    kind: Literal["CREATED", "MERGED", "SUGGESTED", "LINKED", "ESTIMATED"]
+    kind: Literal["CREATED", "MERGED", "SUGGESTED", "LINKED", "ESTIMATED", "DUPLICATE"]
     transaction_id: uuid.UUID | None = None
     merge: MergeOut | None = None
     matches: list[MatchOut] = field(default_factory=list)
@@ -940,6 +967,18 @@ def _reading_count(observation: Observation) -> int | None:
     the whole total ("3 taksit"), or None."""
     count = observation.installment_count or 0
     return count if count > 1 else None
+
+
+def _reading_payable(observation: Observation, count: int, total_minor: int) -> int | None:
+    """P-125 / P-075: what the slip says the plan charges when that is more than the total
+    ("3 x 10.200,00" on a total of 30.000,00). Only while the user keeps the count the slip
+    printed and the total is not above it; otherwise the plan is spread from the total."""
+    extraction = (observation.extraction_json or {}).get("extraction") or {}
+    payable = extraction.get("installment_total_payable")
+    if payable is None or extraction.get("installment_count") != count:
+        return None
+    payable_minor = int(Decimal(str(payable)).scaleb(2))
+    return payable_minor if payable_minor > total_minor else None
 
 
 def _batch_skip_reason(observation: Observation, edit: Any) -> str | None:

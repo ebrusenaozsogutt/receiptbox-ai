@@ -186,7 +186,7 @@ class InstallmentSchedule {
 }
 
 /// What the bank import review says about a row with an installment marker (nothing is saved).
-enum InstallmentPreviewState { link, estimate, ask, suggest }
+enum InstallmentPreviewState { link, estimate, samePlan, ask, suggest }
 
 class InstallmentPreview {
   const InstallmentPreview({
@@ -213,6 +213,8 @@ class InstallmentPreview {
             : '$head → $merchant alışverişine bağlanacak',
       InstallmentPreviewState.estimate =>
         '$head → tahmini alışveriş oluşturulacak',
+      InstallmentPreviewState.samePlan =>
+        '$head → aynı alışverişin taksit planına eklenecek',
       InstallmentPreviewState.ask =>
         '$head → birden fazla alışverişe uyuyor, kaydedince sorulacak',
       InstallmentPreviewState.suggest =>
@@ -229,6 +231,7 @@ class InstallmentPreview {
         'LINK' => InstallmentPreviewState.link,
         'ASK' => InstallmentPreviewState.ask,
         'SUGGEST' => InstallmentPreviewState.suggest,
+        'SAME_PLAN' => InstallmentPreviewState.samePlan,
         _ => InstallmentPreviewState.estimate,
       },
       seq: json['seq'] as int,

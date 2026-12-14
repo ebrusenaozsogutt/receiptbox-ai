@@ -7,7 +7,12 @@ category suggestions -> fingerprints (duplicates) -> `BANK_SCREENSHOT` observati
 * Current-account screens are refused (D-014); card-bill payments, loyalty points, headers and
   zero amounts are returned as `skipped` and never saved.
 * A row that was imported before (same fingerprint, spec 7.2) is saved as DUPLICATE: uploading the
-  same screenshot twice creates no new pending or confirmed row.
+  same screenshot twice creates no new pending or confirmed row. An installment row whose payment
+  already has its bank row (the same `k/n` of the same purchase, also from a screenshot read before
+  P-124 changed the merchant text) is a DUPLICATE too. A row imported while it was still to come
+  and seen again after its date turns its payment from EXPECTED into OBSERVED (P-123).
+* Installment rows of ONE purchase on one screenshot (same shop, original purchase date, n and
+  amount) are one plan: the preview says so, and saving them makes one estimated purchase (P-124).
 * The masked text is kept on the first saved row only (30 days, then nulled at startup).
 * Nothing here logs screenshot content.
 """
@@ -39,7 +44,8 @@ from app.core.errors import (
     ExtractionFailedError,
     TextTooLargeError,
 )
-from app.matching.installment_matcher import InstallmentOutcome
+from app.matching.features import merchant_key
+from app.matching.installment_matcher import InstallmentOutcome, amount_tolerance
 from app.matching.merchant_normalizer import MerchantNormalizer
 from app.models import Observation
 from app.models.enums import Direction, ObservationSource, ObservationStatus
@@ -50,12 +56,15 @@ from app.schemas.installments import InstallmentPreviewOut
 from app.schemas.matches import BankRowMatchOut
 from app.services.categorization_service import CategorizationService
 from app.services.extraction_service import MAX_TEXT_BYTES, compute_fingerprint
+from app.services.installment_schedule import add_months
 from app.services.installment_service import (
     CAPTURE_DATE_KEY,
+    ORIGINAL_DATE_KEY,
     InstallmentService,
     RowContext,
     row_context,
 )
+from app.services.installment_service import is_upcoming as observation_is_upcoming
 from app.services.match_service import MatchService
 
 logger = logging.getLogger("receiptbox.bank")
@@ -154,8 +163,13 @@ class BankService:
 
         outcomes: list[BankRowOutcome] = []
         text_saved = False
+        groups: list[_PlanGroup] = []
         for row, suggestions, fingerprint in prepared:
             duplicate_of = earlier.get(fingerprint)
+            if duplicate_of is not None:
+                seen = await self._observations.get(user_id, duplicate_of)
+                if seen is not None:
+                    await self._installments.mark_charged(user_id, seen, capture_date)
             status = (
                 ObservationStatus.DUPLICATE if duplicate_of else ObservationStatus.PENDING_REVIEW
             )
@@ -174,7 +188,14 @@ class BankService:
             )
             # P09: will this row be merged with a purchase you already have? (nothing is stored)
             match = await self._matching.preview_bank_row(user_id, observation)
-            installment = await self._preview_installment(user_id, observation, capture_date)
+            installment = await self._preview_installment(
+                user_id, observation, capture_date, groups
+            )
+            if installment is not None and installment.state == "DUPLICATE":
+                # the same installment is already a payment of a plan: nothing new (P-124)
+                status = ObservationStatus.DUPLICATE
+                observation.status = status
+                installment = None
             outcomes.append(
                 BankRowOutcome(observation.id, row, status, suggestions, match, installment)
             )
@@ -200,10 +221,16 @@ class BankService:
         )
 
     async def _preview_installment(
-        self, user_id: uuid.UUID, observation: Observation, capture_date: date
+        self,
+        user_id: uuid.UUID,
+        observation: Observation,
+        capture_date: date,
+        groups: "list[_PlanGroup]",
     ) -> InstallmentPreviewOut | None:
         """P10: what a row with an installment marker will become, or whether a row without one
-        may be a payment of an earlier purchase. Writes nothing."""
+        may be a payment of an earlier purchase. Writes nothing (except marking a row that is
+        already a payment, see `extract`). P-124: of the rows of one purchase on this screenshot
+        the first says ESTIMATE, the others SAME_PLAN."""
         if observation.status != ObservationStatus.PENDING_REVIEW:
             return None
         if observation.direction != Direction.DEBIT:
@@ -221,8 +248,18 @@ class BankService:
                 return InstallmentPreviewOut(
                     state="LINK", seq=seq, count=count, transaction=summary
                 )
+            if match.outcome == InstallmentOutcome.ALREADY_LINKED and match.best is not None:
+                if not observation_is_upcoming(observation):
+                    await self._installments.mark_seen_payment(
+                        user_id, match.best.plan.plan_id, seq
+                    )
+                return InstallmentPreviewOut(state="DUPLICATE", seq=seq, count=count)
             if match.outcome == InstallmentOutcome.AMBIGUOUS:
                 return InstallmentPreviewOut(state="ASK", seq=seq, count=count)
+            group = _PlanGroup.of(context)
+            if any(earlier.same_purchase(group) for earlier in groups):
+                return InstallmentPreviewOut(state="SAME_PLAN", seq=seq, count=count)
+            groups.append(group)
             return InstallmentPreviewOut(state="ESTIMATE", seq=seq, count=count)
         if observation.installment_seq is None and not observation.installment_count:
             suggestions = await self._installments.suggest_for_row(
@@ -273,6 +310,11 @@ class BankService:
             "kind": row.kind,
             # the day the screenshot was taken: the statement month of an installment row (P10)
             CAPTURE_DATE_KEY: capture_date.isoformat(),
+            # P-124: the original purchase date the row printed ("19/11 SHOP 02.Tak")
+            ORIGINAL_DATE_KEY: (
+                row.original_purchase_date.isoformat() if row.original_purchase_date else None
+            ),
+            "is_future": row.is_future,
             "possible_refund": row.kind == "REFUND",
             "issues": row.issues,
             "suggestions": suggestions.model_dump(mode="json"),
@@ -302,3 +344,29 @@ class BankService:
             bank_key=bank_key,
         )
         return observation
+
+
+@dataclass(frozen=True)
+class _PlanGroup:
+    """The purchase an installment row belongs to, to tell which rows of one screenshot are the
+    same plan: the shop, n, the purchase date (printed, or the row date minus k-1 months) and the
+    installment amount (within the usual tolerance)."""
+
+    merchant: str
+    count: int
+    purchase_date: date
+    amount_minor: int
+
+    @classmethod
+    def of(cls, context: RowContext) -> "_PlanGroup":
+        row = context.row
+        purchase = row.original_purchase_date or add_months(row.row_date, -((row.seq or 1) - 1))
+        return cls(merchant_key(row.merchant_name), row.count or 0, purchase, row.amount_minor)
+
+    def same_purchase(self, other: "_PlanGroup") -> bool:
+        return (
+            self.merchant == other.merchant
+            and self.count == other.count
+            and abs((self.purchase_date - other.purchase_date).days) <= 3
+            and abs(self.amount_minor - other.amount_minor) <= amount_tolerance(self.amount_minor)
+        )

@@ -12,6 +12,10 @@ Rules:
   that shows "Bugün" for today never shows today's weekday name.
 * An impossible date (31 November) or a full date that is in the future is not resolved
   (`None`): a date is never invented.
+* Exception (P-123): a bank row with an installment marker may be an UPCOMING installment (banks
+  list the next months' charges, "19 Şub 2027 ... 4/4"). The caller then passes `future_months`
+  and a full date up to that many months after the capture day is accepted. A date without a year
+  is still read as a past date.
 """
 
 import re
@@ -20,6 +24,7 @@ from datetime import date, timedelta
 from typing import Literal
 
 from app.core.text import turkish_upper
+from app.services.installment_schedule import add_months
 
 Precision = Literal["EXACT", "INFERRED_YEAR", "RELATIVE", "NONE"]
 
@@ -93,8 +98,14 @@ _NUMERIC_SHORT = re.compile(r"(?<![\d/.])(\d{1,2})\s*[./]\s*(\d{1,2})(?![\d/.])"
 _DAY_MONTH_NAME = re.compile(r"(?<!\d)(\d{1,2})\s*\.?\s*([A-Z]{3,9})\.?(?:\s*,?\s*(\d{4}))?(?!\d)")
 
 
-def resolve_date(text: str | None, capture_date: date) -> ResolvedDate:
-    """Resolve [text] with [capture_date] (see the module docstring for the rules)."""
+def resolve_date(text: str | None, capture_date: date, *, future_months: int = 0) -> ResolvedDate:
+    """Resolve [text] with [capture_date] (see the module docstring for the rules).
+    `future_months` > 0: a full date up to that many months after [capture_date] is accepted."""
+    latest = (
+        add_months(capture_date, future_months)
+        if future_months > 0
+        else capture_date + timedelta(days=1)  # one day of slack: the phone's local date
+    )
     if text is None or not text.strip():
         return NOT_RESOLVED
     folded = " ".join(_fold(text).split())
@@ -105,20 +116,20 @@ def resolve_date(text: str | None, capture_date: date) -> ResolvedDate:
 
     match = _ISO.search(folded)
     if match:
-        return _full(int(match[1]), int(match[2]), int(match[3]), capture_date)
+        return _full(int(match[1]), int(match[2]), int(match[3]), latest)
 
     match = _NUMERIC_FULL.search(folded)
     if match:
         year = int(match[3])
         year += 2000 if year < 100 else 0
-        return _full(year, int(match[2]), int(match[1]), capture_date)
+        return _full(year, int(match[2]), int(match[1]), latest)
 
     for match in _DAY_MONTH_NAME.finditer(folded):
         month = MONTH_WORDS.get(match[2])
         if month is None:
             continue
         if match[3]:
-            return _full(int(match[3]), month, int(match[1]), capture_date)
+            return _full(int(match[3]), month, int(match[1]), latest)
         return _without_year(int(match[1]), month, capture_date)
 
     match = _NUMERIC_SHORT.search(folded)
@@ -175,13 +186,12 @@ def _relative(folded: str, capture_date: date) -> ResolvedDate | None:
     return None
 
 
-def _full(year: int, month: int, day: int, capture_date: date) -> ResolvedDate:
+def _full(year: int, month: int, day: int, latest: date) -> ResolvedDate:
     try:
         resolved = date(year, month, day)
     except ValueError:
         return NOT_RESOLVED
-    # One day of slack: the capture date is the phone's local date.
-    if resolved > capture_date + timedelta(days=1):
+    if resolved > latest:
         return NOT_RESOLVED
     return ResolvedDate(resolved, "EXACT")
 

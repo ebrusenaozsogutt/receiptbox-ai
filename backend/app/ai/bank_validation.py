@@ -9,26 +9,34 @@ The model only copies text. This module decides what a row really is:
   ("Satış İade") is a credit;
 * a credit that is a payment of the card bill ("Kart Ödemesi", "Ödeme - Teşekkür") is set aside as
   PAYMENT: it is not a refund (DECISIONS D-014); any other credit is a possible refund;
-* the date is resolved with `date_resolver`, the installment marker with `installment_marker`.
+* the date is resolved with `date_resolver`, the installment marker with `installment_marker`;
+* an installment row may be dated in the FUTURE (an upcoming installment the bank already lists):
+  it is kept and flagged `is_future` (P-123);
+* an installment row whose description starts with a day/month ("19/11 SHOP 02.Tak CITY") carries
+  the date of the ORIGINAL purchase: it is read into `original_purchase_date` and cut out of the
+  merchant name together with a trailing city (P-124; a generic rule, no bank hint, D-013).
 
 Nothing is guessed and nothing here logs text.
 """
 
 import re
 from dataclasses import dataclass, field
-from datetime import date, time
+from datetime import date, time, timedelta
 from typing import Literal
 
 from app.ai.bank_profiles import profile_for
 from app.ai.schemas import Confidence, RawBankRow
 from app.core.money import MoneyParseError, parse_money_to_minor
 from app.core.text import turkish_upper
+from app.matching.merchant_normalizer import CITIES
 from app.models.enums import Direction
 from app.services.date_resolver import NOT_RESOLVED, appears_in_text, resolve_date
 from app.services.installment_marker import parse_installment_marker, strip_marker
 
 MAX_AMOUNT_MINOR = 100_000_000  # 1,000,000 TRY, as for receipts
 MAX_ROWS = 100
+# An upcoming installment is at most this many months after the screenshot (the longest plan).
+FUTURE_INSTALLMENT_MONTHS = 36
 
 _ASCII = str.maketrans("İŞĞÜÖÇ", "ISGUOC")
 _TL_UNITS = {"", "TL", "TRY", "₺"}
@@ -40,6 +48,8 @@ _MONEY_TOKEN = re.compile(r"\d[\d.,]*\d|\d")
 _OCR_DOTTED = re.compile(r"^\d{1,3}(?:\.\d{3})*\.\d{2}$")  # "100.000.00": the last dot is a comma
 _TIME = re.compile(r"(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)")
 _MASK_TOKEN = re.compile(r"\[[A-Z]+\]")
+# "19/11 ORNEK ..." -> the day and month of the original purchase in front of the merchant name.
+_LEADING_DAY_MONTH = re.compile(r"^\s*(\d{1,2})\s*/\s*(\d{1,2})\s+(?=\S)")
 
 _HEADER = re.compile(
     r"^(?:GENEL |EK KART |EKSTRE |DONEM ICI |KART )?TOPLAM\w*|\bBAKIYE\b|\bKULLANILABILIR\b|"
@@ -69,6 +79,10 @@ class ValidatedBankRow:
     is_pending: bool
     confidence: dict[str, Confidence]
     issues: list[str] = field(default_factory=list)
+    # P-124: the date of the purchase this installment belongs to, when the row prints it.
+    original_purchase_date: date | None = None
+    # P-123: the row is dated after the screenshot: an upcoming installment, not yet charged.
+    is_future: bool = False
 
 
 @dataclass(frozen=True)
@@ -154,8 +168,21 @@ def validate_bank_rows(
         issues: list[str] = []
         text = re.sub(r"\s+", " ", _MASK_TOKEN.sub(" ", raw.merchant_raw)).strip()
         marker = parse_installment_marker(raw.installment_text) or parse_installment_marker(text)
+        day_month: tuple[int, int] | None = None
+        leading = _LEADING_DAY_MONTH.match(text) if marker is not None else None
+        if leading is not None:
+            day_month = (int(leading[1]), int(leading[2]))
+            text = text[leading.end() :]
         merchant = strip_marker(text, parse_installment_marker(text)).strip(" -:,/")
-        resolved = resolve_date(raw.date_text, capture_date)
+        if marker is not None and day_month is None:
+            day_month = _day_month_before(merchant, folded_text)
+        if day_month is not None:
+            merchant = _without_trailing_city(merchant)
+        resolved = resolve_date(
+            raw.date_text,
+            capture_date,
+            future_months=FUTURE_INSTALLMENT_MONTHS if marker is not None else 0,
+        )
         if resolved.value is not None and not appears_in_text(
             resolved.value, raw.date_text, masked_text
         ):
@@ -212,6 +239,12 @@ def validate_bank_rows(
 
         if resolved.value is None:
             issues.append("date_missing")
+        original = (
+            _original_date(day_month[0], day_month[1], obs_date or capture_date)
+            if day_month is not None
+            else None
+        )
+        is_future = obs_date is not None and obs_date > capture_date + timedelta(days=1)
         time_match = _TIME.search(raw.time or "")
         obs_time = time(int(time_match.group(1)), int(time_match.group(2))) if time_match else None
 
@@ -256,6 +289,45 @@ def validate_bank_rows(
                 is_pending=raw.is_pending,
                 confidence=confidence,
                 issues=issues,
+                original_purchase_date=original,
+                is_future=is_future,
             )
         )
     return result
+
+
+def _without_trailing_city(merchant: str) -> str:
+    """ "ORNEK SUT URUNLERI BURSA" -> "ORNEK SUT URUNLERI" (a name is never emptied)."""
+    words = merchant.split()
+    while len(words) > 1 and fold(words[-1]).strip(".,") in CITIES:
+        words.pop()
+    return " ".join(words)
+
+
+def _day_month_before(merchant: str, folded_text: str) -> tuple[int, int] | None:
+    """The model left the "19/11" out of the merchant: is it printed in front of the merchant's
+    first word on the screen? Only an exact "dd/mm <WORD>" counts, and only when the screen has
+    one such day/month for that word (two purchases of one shop are not told apart here)."""
+    first = re.findall(r"[A-Z0-9]{3,}", fold(merchant))
+    if not first:
+        return None
+    found = {
+        (int(m[1]), int(m[2]))
+        for m in re.finditer(
+            rf"(?<![\d/.])(\d{{1,2}})\s*/\s*(\d{{1,2}})\s+{re.escape(first[0])}", folded_text
+        )
+    }
+    return found.pop() if len(found) == 1 else None
+
+
+def _original_date(day: int, month: int, row_date: date) -> date | None:
+    """The latest date with this day and month on or before the row date (an installment is
+    never charged before the purchase): 19/11 on a row of 19 Feb 2027 is 19 Nov 2026."""
+    for year in range(row_date.year, row_date.year - 4, -1):
+        try:
+            candidate = date(year, month, day)
+        except ValueError:
+            continue
+        if candidate <= row_date:
+            return candidate
+    return None

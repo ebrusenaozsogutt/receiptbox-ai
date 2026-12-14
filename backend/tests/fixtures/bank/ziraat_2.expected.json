@@ -1,0 +1,85 @@
+{
+  "bank_hint": null,
+  "capture_date": "2026-12-12",
+  "rows": [
+    {
+      "amount_minor": 421240,
+      "kind": "PURCHASE",
+      "direction": "DEBIT",
+      "date": "2026-12-14",
+      "installment_seq": 3,
+      "installment_count": 3,
+      "time": null,
+      "is_pending": false,
+      "merchant_raw": "DENEME-YAYLA PAZAR",
+      "original_purchase_date": "2026-10-14",
+      "is_future": true
+    },
+    {
+      "amount_minor": 1555637,
+      "kind": "PURCHASE",
+      "direction": "DEBIT",
+      "date": "2026-12-19",
+      "installment_seq": 2,
+      "installment_count": 4,
+      "time": null,
+      "is_pending": false,
+      "merchant_raw": "ORNEK SUT ÜRÜNLERİ",
+      "original_purchase_date": "2026-11-19",
+      "is_future": true
+    },
+    {
+      "amount_minor": 2851887,
+      "kind": "PURCHASE",
+      "direction": "DEBIT",
+      "date": "2026-12-20",
+      "installment_seq": 3,
+      "installment_count": 4,
+      "time": null,
+      "is_pending": false,
+      "merchant_raw": "ORNEK SUT ÜRÜNLERİ",
+      "original_purchase_date": "2026-10-20",
+      "is_future": true
+    },
+    {
+      "amount_minor": 1555637,
+      "kind": "PURCHASE",
+      "direction": "DEBIT",
+      "date": "2027-01-19",
+      "installment_seq": 3,
+      "installment_count": 4,
+      "time": null,
+      "is_pending": false,
+      "merchant_raw": "ORNEK SUT ÜRÜNLERİ",
+      "original_purchase_date": "2026-11-19",
+      "is_future": true
+    },
+    {
+      "amount_minor": 2851887,
+      "kind": "PURCHASE",
+      "direction": "DEBIT",
+      "date": "2027-01-20",
+      "installment_seq": 4,
+      "installment_count": 4,
+      "time": null,
+      "is_pending": false,
+      "merchant_raw": "ORNEK SUT ÜRÜNLERİ",
+      "original_purchase_date": "2026-10-20",
+      "is_future": true
+    },
+    {
+      "amount_minor": 1555637,
+      "kind": "PURCHASE",
+      "direction": "DEBIT",
+      "date": "2027-02-19",
+      "installment_seq": 4,
+      "installment_count": 4,
+      "time": null,
+      "is_pending": false,
+      "merchant_raw": "ORNEK SUT ÜRÜNLERİ",
+      "original_purchase_date": "2026-11-19",
+      "is_future": true
+    }
+  ],
+  "skipped": []
+}

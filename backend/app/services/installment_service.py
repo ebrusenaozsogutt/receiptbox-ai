@@ -10,9 +10,10 @@ read goes through the user's purchases (a plan has no user_id); another user's p
 Nothing here logs merchant names or amounts.
 """
 
+import dataclasses
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -66,6 +67,8 @@ from app.services.installment_schedule import (
 )
 
 CAPTURE_DATE_KEY = "capture_date"  # extraction_json key written by the bank import (P10)
+# extraction_json key: the original purchase date printed on an installment row (P-124)
+ORIGINAL_DATE_KEY = "original_purchase_date"
 
 
 def _now() -> datetime:
@@ -94,6 +97,21 @@ def capture_date_of(observation: Observation, today: date) -> date:
     return date.fromisoformat(captured) if captured else today
 
 
+def original_date_of(observation: Observation) -> date | None:
+    """The original purchase date the bank row printed ("19/11 SHOP 02.Tak"), if any."""
+    saved = (observation.extraction_json or {}).get(ORIGINAL_DATE_KEY)
+    return date.fromisoformat(saved) if saved else None
+
+
+def is_upcoming(observation: Observation) -> bool:
+    """P-123: the row is dated after the day the screenshot was taken: an installment the bank
+    lists ahead, not charged yet."""
+    captured = (observation.extraction_json or {}).get(CAPTURE_DATE_KEY)
+    if observation.obs_date is None or not captured:
+        return False
+    return observation.obs_date > date.fromisoformat(captured) + timedelta(days=1)
+
+
 def row_context(observation: Observation, today: date) -> RowContext | None:
     """The matcher's view of a pending bank row, or None when it has no date or amount."""
     if observation.obs_date is None or not observation.amount_minor:
@@ -110,6 +128,7 @@ def row_context(observation: Observation, today: date) -> RowContext | None:
             count=observation.installment_count,
             row_date=observation.obs_date,
             capture_date=capture_date,
+            original_purchase_date=original_date_of(observation),
         ),
         uuid.UUID(raw_merchant_id) if raw_merchant_id else None,
     )
@@ -131,10 +150,13 @@ class InstallmentService:
         first_due_month: date | None = None,
         total_payable_minor: int | None = None,
         inferred_before: int | None = None,
+        capture_month: date | None = None,
     ) -> InstallmentPlan:
         """Spec 8.1: `count` payments of the total (the last one takes the rounding), the first
         due the month after the purchase unless told otherwise. `inferred_before`: payments with
-        a smaller number are INFERRED (a later one was seen on a statement)."""
+        a smaller number are INFERRED (a later one was seen on a statement), but only those due
+        before `capture_month` (P-123: a row listed ahead does not mean the months before it,
+        still to come, were paid)."""
         validate_count(count)
         total = total_payable_minor if total_payable_minor is not None else transaction.total_minor
         first_due = first_of_month(
@@ -158,7 +180,12 @@ class InstallmentService:
                 amount_minor=amount,
                 status=(
                     InstallmentPaymentStatus.INFERRED
-                    if inferred_before is not None and seq < inferred_before
+                    if inferred_before is not None
+                    and seq < inferred_before
+                    and (
+                        capture_month is None
+                        or add_months(first_due, index) < first_of_month(capture_month)
+                    )
                     else InstallmentPaymentStatus.EXPECTED
                 ),
             )
@@ -286,20 +313,60 @@ class InstallmentService:
         self, observation: Observation, plan: InstallmentPlan, seq: int
     ) -> InstallmentPayment:
         """The row becomes payment `seq`: OBSERVED, the earlier EXPECTED ones INFERRED. The row is
-        attached to the purchase as evidence but makes no purchase of its own."""
+        attached to the purchase as evidence but makes no purchase of its own.
+
+        P-123: a row dated after the screenshot is an installment still to come. It is linked (so
+        importing it again changes nothing) but its payment stays EXPECTED, and only the earlier
+        payments due before the month of the screenshot become INFERRED."""
         payments = await self._repo.payments(plan.id)
         payment = next((p for p in payments if p.seq == seq), None)
         if payment is None:
             raise MatchNotAvailableError()
-        payment.status = InstallmentPaymentStatus.OBSERVED
+        upcoming = is_upcoming(observation)
+        if not upcoming:
+            payment.status = InstallmentPaymentStatus.OBSERVED
+        before = first_of_month(capture_date_of(observation, date.max)) if upcoming else date.max
         for earlier in payments:
-            if earlier.seq < seq and earlier.status == InstallmentPaymentStatus.EXPECTED:
+            if (
+                earlier.seq < seq
+                and earlier.status == InstallmentPaymentStatus.EXPECTED
+                and earlier.due_month < before
+            ):
                 earlier.status = InstallmentPaymentStatus.INFERRED
         observation.installment_payment_id = payment.id
         observation.transaction_id = plan.transaction_id
         observation.status = ObservationStatus.CONFIRMED
         await self._session.flush()
         return payment
+
+    async def mark_charged(self, user_id: uuid.UUID, earlier: Observation, capture: date) -> bool:
+        """P-123: a row imported while it was still to come is seen again on a screenshot taken
+        on or after its date: its payment is now OBSERVED (nothing new is saved). True when
+        something changed."""
+        if earlier.user_id != user_id or earlier.installment_payment_id is None:
+            return False
+        if earlier.obs_date is None or earlier.obs_date > capture + timedelta(days=1):
+            return False
+        payment = await self._session.get(InstallmentPayment, earlier.installment_payment_id)
+        if payment is None or payment.status == InstallmentPaymentStatus.OBSERVED:
+            return False
+        payment.status = InstallmentPaymentStatus.OBSERVED
+        saved = dict(earlier.extraction_json or {})
+        saved[CAPTURE_DATE_KEY] = capture.isoformat()
+        earlier.extraction_json = saved
+        await self._session.flush()
+        return True
+
+    async def mark_seen_payment(self, user_id: uuid.UUID, plan_id: uuid.UUID, seq: int) -> None:
+        """A row for payment `seq`, which already has its bank row, is seen again on a screenshot
+        taken after it was charged: an EXPECTED payment becomes OBSERVED (P-123)."""
+        plan = await self._repo.plan(user_id, plan_id)
+        if plan is None:
+            return
+        for payment in await self._repo.payments(plan.id):
+            if payment.seq == seq and payment.status == InstallmentPaymentStatus.EXPECTED:
+                payment.status = InstallmentPaymentStatus.OBSERVED
+        await self._session.flush()
 
     # ---- matching rows --------------------------------------------------------------------------
 
@@ -310,15 +377,7 @@ class InstallmentService:
         """Spec 8.2 steps 1-2 for a row with a marker. Writes nothing."""
         views = await self.plan_views(user_id)
         # the shop the app already knows (alias) counts as the same shop on the plan side too
-        row = InstallmentRow(
-            context.merchant_id,
-            context.row.merchant_name,
-            context.row.amount_minor,
-            context.row.seq,
-            context.row.count,
-            context.row.row_date,
-            context.row.capture_date,
-        )
+        row = dataclasses.replace(context.row, merchant_id=context.merchant_id)
         return match_installment_row(row, views)
 
     async def record_row_candidates(

@@ -89,6 +89,13 @@ class BankRowOut(BaseModel):
     installment_seq: int | None
     installment_count: int | None
     is_pending: bool
+    # P-124: the date of the purchase this installment belongs to, when the row prints it
+    # ("19/11 SHOP 02.Tak CITY"), and n x amount of the row (the purchase total it implies).
+    original_purchase_date: dt.date | None = None
+    plan_total_minor: int | None = None
+    # P-123: the row is dated after the screenshot: an upcoming installment ("Gelecek ödeme"),
+    # never spending of that month.
+    is_future: bool = False
     # DUPLICATE: the same row was imported before (the screenshot overlaps an earlier one).
     status: Literal["PENDING_REVIEW", "DUPLICATE"]
     possible_refund: bool

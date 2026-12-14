@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app.services.date_resolver import resolve_date
+from app.services.date_resolver import ResolvedDate, resolve_date
 
 # Saturday 21 November 2026 (the day the owner's screenshots were taken).
 CAPTURE = date(2026, 11, 21)
@@ -110,3 +110,22 @@ class TestNotResolved:
 
     def test_month_word_needs_a_day(self) -> None:
         assert resolve_date("Kasım", CAPTURE).value is None
+
+
+class TestUpcomingInstallments:
+    """P-123: a bank lists upcoming installments; the caller allows the future for those rows."""
+
+    def test_a_future_full_date_is_accepted_when_allowed(self) -> None:
+        result = resolve_date("19 Şub 2027", date(2026, 12, 12), future_months=36)
+        assert result == ResolvedDate(date(2027, 2, 19), "EXACT")
+
+    def test_still_refused_by_default(self) -> None:
+        assert resolve_date("19 Şub 2027", date(2026, 12, 12)).value is None
+
+    def test_not_further_than_allowed(self) -> None:
+        assert resolve_date("19.02.2030", date(2026, 12, 12), future_months=36).value is None
+
+    def test_a_date_without_a_year_is_still_read_as_past(self) -> None:
+        assert resolve_date("19 Oca", date(2026, 12, 12), future_months=36).value == date(
+            2026, 1, 19
+        )

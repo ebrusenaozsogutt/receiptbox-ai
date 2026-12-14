@@ -90,7 +90,8 @@ class BatchSkipped(BaseModel):
     """A selected row that was not turned into a purchase. POSSIBLE_REFUND: a credit stays an
     observation (refunds are P12). NOT_PENDING: already saved or rejected. MISSING_DATE,
     MISSING_AMOUNT, MISSING_MERCHANT: the row has none and the request gave none.
-    NOT_A_BANK_ROW: receipts are saved with confirm."""
+    NOT_A_BANK_ROW: receipts are saved with confirm. ALREADY_IMPORTED: the installment already has
+    its bank row (P-124)."""
 
     observation_id: uuid.UUID
     reason: str

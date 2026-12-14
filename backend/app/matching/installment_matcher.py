@@ -12,9 +12,14 @@ row differently (P10 plan, from the owner's masked screenshots):
 * Kuveyt Türk: one row per month too, but EVERY row carries the date of the ORIGINAL purchase
   (the same "20.07.2026" on 3/5 and on 5/5).
 
+* Ziraat (P-124, from the owner's real screenshot): the row date is the day charged, which can be
+  in the FUTURE (upcoming installments are listed), and the description starts with the day/month
+  of the original purchase ("19/11 SHOP 02.Tak CITY"); 1/n is charged in the purchase month.
+
 So a row fits a payment when its month is within one month of the payment's due month, OR when its
 date is within three days of the purchase date (and the statement month, the day the screenshot
-was taken, is within one month of the due month).
+was taken, is within one month of the due month). A row that prints its original purchase date
+must also be within three days of the plan's purchase date (two plans of one shop are told apart).
 
 The hard gates of spec 8.2 decide; `ranking_score` only orders candidates that pass them.
 """
@@ -35,7 +40,7 @@ from app.services.installment_schedule import (
     split_total,
 )
 
-FEATURES_VERSION = "installment-baseline-v1"
+FEATURES_VERSION = "installment-baseline-v2"  # v2: original_date_diff_days (P-124)
 
 MERCHANT_GATE = 0.8  # spec 8.2 step 1
 CANDIDATE_MERCHANT_FLOOR = 0.5  # candidates below this are not even recorded
@@ -101,6 +106,8 @@ class InstallmentRow:
     count: int | None
     row_date: date
     capture_date: date
+    # P-124: the date of the original purchase when the row prints it ("19/11 SHOP 02.Tak").
+    original_purchase_date: date | None = None
 
 
 # ---- features ----------------------------------------
@@ -121,6 +128,9 @@ class InstallmentFeatures:
     purchase_date_diff_days   days between the row date and the purchase date
     date_ok                   month_offset within 1, or (purchase date within 3 days and
                               statement month within 1)
+    original_date_diff_days   days between the row's printed original purchase date and the
+                              plan's purchase date (None when the row prints none); more than 3
+                              makes the plan not eligible
     payment_free              the k-th payment has no bank row yet
     plan_is_estimated         the purchase was itself estimated from a bank row
     seq / count               the row's marker
@@ -139,6 +149,7 @@ class InstallmentFeatures:
     statement_month_offset: int | None
     purchase_date_diff_days: int
     date_ok: bool
+    original_date_diff_days: int | None
     payment_free: bool
     plan_is_estimated: bool
     seq: int
@@ -158,6 +169,7 @@ class InstallmentFeatures:
             "statement_month_offset": self.statement_month_offset,
             "purchase_date_diff_days": self.purchase_date_diff_days,
             "date_ok": self.date_ok,
+            "original_date_diff_days": self.original_date_diff_days,
             "payment_free": self.payment_free,
             "plan_is_estimated": self.plan_is_estimated,
             "seq": self.seq,
@@ -178,6 +190,9 @@ class InstallmentOutcome(StrEnum):
     LINK = "LINK"  # one plan fits: the row becomes its k-th payment
     AMBIGUOUS = "AMBIGUOUS"  # several fit equally well: the user decides
     NONE = "NONE"  # no plan fits: an estimated purchase is made
+    # P-124: the row IS a payment that already has its bank row (the same installment imported
+    # again, e.g. from an overlapping screenshot): nothing new is made.
+    ALREADY_LINKED = "ALREADY_LINKED"
 
 
 @dataclass(frozen=True)
@@ -231,6 +246,11 @@ def score_plan(row: InstallmentRow, plan: PlanView) -> InstallmentFeatures | Non
         and abs(statement_offset) <= MONTH_WINDOW
     )
     date_ok = posting_fit or original_fit
+    original_diff = (
+        abs((row.original_purchase_date - plan.purchase_date).days)
+        if row.original_purchase_date is not None
+        else None
+    )
     eligible = (
         ratio >= MERCHANT_GATE
         and count_equal
@@ -238,6 +258,7 @@ def score_plan(row: InstallmentRow, plan: PlanView) -> InstallmentFeatures | Non
         and amount_ok
         and date_ok
         and payment_free
+        and (original_diff is None or original_diff <= ORIGINAL_DATE_DAYS)
     )
 
     best_offset = min(
@@ -267,6 +288,7 @@ def score_plan(row: InstallmentRow, plan: PlanView) -> InstallmentFeatures | Non
         statement_month_offset=statement_offset,
         purchase_date_diff_days=purchase_days,
         date_ok=date_ok,
+        original_date_diff_days=original_diff,
         payment_free=payment_free,
         plan_is_estimated=plan.is_estimated,
         seq=row.seq,
@@ -292,6 +314,9 @@ def match_installment_row(row: InstallmentRow, plans: list[PlanView]) -> Install
     )
     eligible = tuple(s for s in ordered if s.features.eligible)
     if not eligible:
+        seen = [s for s in ordered if _fits_but_linked(s.features)]
+        if len(seen) == 1:
+            return InstallmentMatch(InstallmentOutcome.ALREADY_LINKED, ordered, (), seen[0])
         return InstallmentMatch(InstallmentOutcome.NONE, ordered)
     best = eligible[0]
     if (
@@ -300,6 +325,21 @@ def match_installment_row(row: InstallmentRow, plans: list[PlanView]) -> Install
     ):
         return InstallmentMatch(InstallmentOutcome.AMBIGUOUS, ordered, eligible, None)
     return InstallmentMatch(InstallmentOutcome.LINK, ordered, eligible, best)
+
+
+def _fits_but_linked(features: InstallmentFeatures) -> bool:
+    """Every gate holds except that payment k already has a bank row, and the row prints its
+    original purchase date (shop + purchase date + n + k + amount is the same installment; without
+    that date two equal purchases at one shop would be taken for one)."""
+    return (
+        not features.payment_free
+        and features.merchant_token_set_ratio >= MERCHANT_GATE
+        and features.count_equal
+        and features.amount_ok
+        and features.date_ok
+        and features.original_date_diff_days is not None
+        and features.original_date_diff_days <= ORIGINAL_DATE_DAYS
+    )
 
 
 # ---- no plan: an estimated purchase (spec 8.2 step 3) ----------------------------------------
@@ -316,11 +356,15 @@ class EstimatedPurchase:
 
 def estimate_purchase(row: InstallmentRow, *, row_date_is_purchase_date: bool) -> EstimatedPurchase:
     """What the purchase behind installment `k/n` of `amount` must have been: total = n x amount;
-    the date is about (k-1) months before the row (Kuveyt prints the purchase date itself); the
-    first payment was due (k-1) months before this one."""
+    the date is about (k-1) months before the row (Kuveyt prints the purchase date itself, Ziraat
+    prints it in the description: then it is used as it is); the first payment was due (k-1)
+    months before this one."""
     if row.seq is None or row.count is None:
         raise ValueError("the row needs a marker")
-    if row_date_is_purchase_date:
+    if row.original_purchase_date is not None and not row_date_is_purchase_date:
+        purchase = row.original_purchase_date
+        this_month = first_of_month(row.row_date)
+    elif row_date_is_purchase_date:
         purchase = row.row_date
         this_month = first_of_month(row.capture_date)
     else:

@@ -30,6 +30,10 @@ def load(name: str) -> tuple[str, RawBankExtraction, dict]:
     return text, llm, expected
 
 
+def padded(rows: list[dict], size: int) -> list[dict]:
+    return (rows + [{}] * size)[:size]
+
+
 @pytest.mark.parametrize("name", NAMES)
 def test_the_validated_rows_match_the_expected_ones(name: str) -> None:
     text, llm, expected = load(name)
@@ -38,6 +42,15 @@ def test_the_validated_rows_match_the_expected_ones(name: str) -> None:
         llm.rows, text, expected["bank_hint"], date.fromisoformat(expected["capture_date"])
     )
 
+    # P-123 / P-124: fixtures that say so also check the merchant name, the original purchase
+    # date and the "upcoming installment" flag.
+    optional = {
+        "merchant_raw": lambda row: row.merchant_raw,
+        "original_purchase_date": lambda row: (
+            row.original_purchase_date.isoformat() if row.original_purchase_date else None
+        ),
+        "is_future": lambda row: row.is_future,
+    }
     actual = [
         {
             "amount_minor": row.amount_minor,
@@ -49,7 +62,8 @@ def test_the_validated_rows_match_the_expected_ones(name: str) -> None:
             "time": row.obs_time.strftime("%H:%M") if row.obs_time else None,
             "is_pending": row.is_pending,
         }
-        for row in result.rows
+        | {key: read(row) for key, read in optional.items() if key in wanted}
+        for row, wanted in zip(result.rows, padded(expected["rows"], len(result.rows)), strict=True)
     ]
     assert actual == expected["rows"]
     assert sorted(skipped.reason for skipped in result.skipped) == expected["skipped"]

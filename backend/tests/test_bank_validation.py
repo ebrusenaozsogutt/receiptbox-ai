@@ -303,3 +303,66 @@ class TestProfiles:
     def test_other_banks_get_no_bank_help(self, hint: str | None) -> None:
         assert normalize_bank_hint(hint) is None
         assert profile_for(normalize_bank_hint(hint)).key is None
+
+
+class TestUpcomingInstallmentRows:
+    """P-123 / P-124: "19/11 SHOP 02.Tak CITY" rows dated the day charged, also in the future."""
+
+    DEC_12 = date(2026, 12, 12)
+
+    def read(self, merchant: str, date_text: str, installment: str | None, text: str = ""):  # noqa: ANN201
+        row = raw(merchant, "25.500,00 TL", date_text, installment)
+        screen = text or f"{merchant}\n25.500,00 TL\n{date_text}\n{installment or ''}"
+        return validate_bank_rows([row], screen, None, self.DEC_12)
+
+    def test_a_future_installment_row_is_kept_and_flagged(self) -> None:
+        result = self.read("19/11 ORNEK SUT ÜRÜNLERİ 04.Tak BURSA", "19 Şub 2027", "4 / 4")
+        (row,) = result.rows
+        assert row.obs_date == date(2027, 2, 19)
+        assert row.is_future is True
+        assert "date_missing" not in row.issues
+        assert (row.installment_seq, row.installment_count) == (4, 4)
+
+    def test_a_future_row_without_a_marker_has_no_date(self) -> None:
+        """A purchase cannot happen in the future: only installments are listed ahead."""
+        (row,) = self.read("ORNEK MARKET", "19 Şub 2027", None).rows
+        assert row.obs_date is None and not row.is_future
+        assert "date_missing" in row.issues
+
+    def test_the_original_date_city_and_marker_leave_the_merchant_name(self) -> None:
+        (row,) = self.read("19/11 ORNEK SUT ÜRÜNLERİ 02.Tak BURSA", "19 Ara 2026", "2 / 4").rows
+        assert row.merchant_raw == "ORNEK SUT ÜRÜNLERİ"
+        assert row.original_purchase_date == date(2026, 11, 19)
+
+    @pytest.mark.parametrize(
+        ("merchant", "row_date", "original"),
+        [
+            ("19/11 ORNEK 04.Tak", "19 Şub 2027", date(2026, 11, 19)),  # last year
+            ("30/12 ORNEK 02.Tak", "30 Oca 2027", date(2026, 12, 30)),  # across New Year
+            ("05/01 ORNEK 01.Tak", "05 Oca 2027", date(2027, 1, 5)),  # the same day
+            ("14/10 ORNEK 03.Tak", "14 Ara 2026", date(2026, 10, 14)),
+        ],
+    )
+    def test_the_year_is_the_latest_one_on_or_before_the_row(
+        self, merchant: str, row_date: str, original: date
+    ) -> None:
+        (row,) = self.read(merchant, row_date, None).rows
+        assert row.original_purchase_date == original
+
+    def test_a_row_without_a_marker_keeps_a_leading_date_in_its_name(self) -> None:
+        (row,) = self.read("24/7 ECZANE", "10 Ara 2026", None).rows
+        assert row.original_purchase_date is None
+        assert row.merchant_raw == "24/7 ECZANE"
+
+    def test_the_date_is_found_on_the_screen_when_the_model_left_it_out(self) -> None:
+        screen = "19  19/11 ORNEK SUT  25.500,00 TL\nAra  ÜRÜNLERİ 02.Tak\n2026  BURSA\n2 / 4"
+        result = self.read("ORNEK SUT ÜRÜNLERİ BURSA", "19 Ara 2026", "2 / 4", screen)
+        (row,) = result.rows
+        assert row.original_purchase_date == date(2026, 11, 19)
+        assert row.merchant_raw == "ORNEK SUT ÜRÜNLERİ"
+
+    def test_two_dates_for_one_shop_on_the_screen_are_not_guessed(self) -> None:
+        screen = "19/11 ORNEK SUT 25.500,00 TL 19 Ara 2026 2 / 4\n20/10 ORNEK SUT 46.750,00 TL"
+        result = self.read("ORNEK SUT ÜRÜNLERİ", "19 Ara 2026", "2 / 4", screen)
+        (row,) = result.rows
+        assert row.original_purchase_date is None

@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:receiptbox/core/networking/api_error.dart';
 import 'package:receiptbox/features/capture/domain/bank_models.dart';
 import 'package:receiptbox/features/capture/domain/capture_payload.dart';
+import 'package:receiptbox/features/installments/domain/installment_models.dart';
 import 'package:receiptbox/features/transactions/domain/spending_category.dart';
 
 import '../../support/fakes.dart';
+import '../../support/layout_stress.dart';
 import '../../support/purchase_fakes.dart';
 
 BankRow row(
@@ -25,6 +27,10 @@ BankRow row(
   Map<String, String>? confidence,
   SpendingCategory category = SpendingCategory.other,
   bool noDate = false,
+  DateTime? original,
+  int? planTotal,
+  bool future = false,
+  InstallmentPreview? installment,
 }) => BankRow(
   observationId: id,
   merchant: merchant,
@@ -45,6 +51,10 @@ BankRow row(
         'installment': 'HIGH',
       },
   category: category,
+  originalPurchaseDate: original,
+  planTotalMinor: planTotal,
+  isFuture: future,
+  installment: installment,
 );
 
 final _garanti = BankImport(
@@ -98,17 +108,64 @@ CaptureResult _captured(String text) => CaptureResult(
   pageCount: 1,
 );
 
+/// P-123 / P-124: upcoming installment rows of one purchase (synthetic, like the owner's screen).
+final _upcoming = BankImport(
+  bankKey: null,
+  rows: [
+    row(
+      'u1',
+      'ORNEK SUT ÜRÜNLERİ ÇOK UZUN BİR İŞLETME ADI',
+      2550000,
+      date: DateTime(2026, 12, 19),
+      seq: 2,
+      count: 4,
+      original: DateTime(2026, 11, 19),
+      planTotal: 10200000,
+      future: true,
+      installment: const InstallmentPreview(
+        state: InstallmentPreviewState.estimate,
+        seq: 2,
+        count: 4,
+        merchant: null,
+      ),
+    ),
+    row(
+      'u2',
+      'ORNEK SUT ÜRÜNLERİ ÇOK UZUN BİR İŞLETME ADI',
+      2550000,
+      date: DateTime(2027, 2, 19),
+      seq: 4,
+      count: 4,
+      original: DateTime(2026, 11, 19),
+      planTotal: 10200000,
+      future: true,
+      installment: const InstallmentPreview(
+        state: InstallmentPreviewState.samePlan,
+        seq: 4,
+        count: 4,
+        merchant: null,
+      ),
+    ),
+  ],
+  skipped: const [],
+);
+
 Future<TestApp> _openBank(
   WidgetTester tester, {
+  bool stress = false,
   BankImport? import,
   String text = 'BONUS DIJI\nGerçekleşen Hareketler\nHesap ve Kart',
   bool consent = true,
   Object? error,
   Completer<void>? gate,
 }) async {
-  tester.view.physicalSize = const Size(800, 2600);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
+  if (stress) {
+    setStressPhone(tester, width: worstWidth, textScale: worstTextScale);
+  } else {
+    tester.view.physicalSize = const Size(800, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
   final base = await TestApp.signedIn();
   final app = await TestApp.create(
     api: base.api,
@@ -167,6 +224,40 @@ void main() {
       expect(find.text('Daha önce eklenmiş (1)'), findsOneWidget);
       expect(find.byKey(const Key('bank_row_check_r5')), findsNothing);
       expect(find.text('Seçilenleri Kaydet (3)'), findsOneWidget);
+    });
+
+    testWidgets('upcoming installments show their plan and "Gelecek ödeme"', (
+      tester,
+    ) async {
+      await _openBank(tester, import: _upcoming);
+
+      expect(
+        find.text('Taksit 2/4 · asıl alışveriş 19 Kas 2026 · 102.000 TL'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Taksit 4/4 · asıl alışveriş 19 Kas 2026 · 102.000 TL'),
+        findsOneWidget,
+      );
+      expect(find.text('Gelecek ödeme'), findsNWidgets(2));
+      expect(
+        find.text('Taksit 4/4 → aynı alışverişin taksit planına eklenecek'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('19 Şubat 2027'),
+        findsOneWidget,
+      ); // the day it is charged
+      expect(find.text('2 harcama okundu · 2 seçili'), findsOneWidget);
+    });
+
+    testWidgets('upcoming installment rows fit at 320 dp and text x2', (
+      tester,
+    ) async {
+      final overflows = await collectOverflows(
+        () => _openBank(tester, import: _upcoming, stress: true),
+      );
+      expect(overflows, isEmpty, reason: overflows.join('\n'));
     });
 
     testWidgets('the skipped rows are in a section of their own', (

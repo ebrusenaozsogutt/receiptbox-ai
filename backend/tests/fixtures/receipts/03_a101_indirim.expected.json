@@ -28,7 +28,9 @@
       }
     ],
     "discount_total": "20.00",
-    "vat_added": null
+    "vat_added": null,
+    "installment_amount": null,
+    "installment_total_payable": null
   },
   "confidence": {
     "merchant": "HIGH",

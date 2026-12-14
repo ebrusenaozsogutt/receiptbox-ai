@@ -16,6 +16,7 @@ import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/match_badge.dart';
 import '../../../../core/widgets/message_banner.dart';
 import '../../../../core/widgets/review_badge.dart';
+import '../../../../core/widgets/split_row.dart';
 import '../../../installments/data/installment_providers.dart';
 import '../../../installments/presentation/installment_widgets.dart';
 import '../../../matching/data/matching_providers.dart';
@@ -224,28 +225,22 @@ class _BankImportScreenState extends ConsumerState<BankImportScreen> {
                   ),
           )
         else ...[
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${purchases.length} harcama okundu · $selectedCount seçili',
-                  key: const Key('bank_summary'),
-                  style: AppTextStyles.bodyS.copyWith(
-                    color: AppColors.textMuted,
-                  ),
-                ),
+          SplitRow(
+            start: Text(
+              '${purchases.length} harcama okundu · $selectedCount seçili',
+              key: const Key('bank_summary'),
+              style: AppTextStyles.bodyS.copyWith(color: AppColors.textMuted),
+            ),
+            end: TextButton(
+              key: const Key('bank_select_all'),
+              onPressed: () =>
+                  controller.selectAll(selectedCount < purchases.length),
+              child: Text(
+                selectedCount < purchases.length
+                    ? 'Tümünü seç'
+                    : 'Seçimi kaldır',
               ),
-              TextButton(
-                key: const Key('bank_select_all'),
-                onPressed: () =>
-                    controller.selectAll(selectedCount < purchases.length),
-                child: Text(
-                  selectedCount < purchases.length
-                      ? 'Tümünü seç'
-                      : 'Seçimi kaldır',
-                ),
-              ),
-            ],
+            ),
           ),
           for (final row in purchases) _rowCard(import, row),
         ],
@@ -403,6 +398,7 @@ class _BankImportScreenState extends ConsumerState<BankImportScreen> {
                 else
                   const SizedBox(width: AppSpacing.m),
                 Expanded(
+                  flex: 3,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -443,6 +439,15 @@ class _BankImportScreenState extends ConsumerState<BankImportScreen> {
                                 label: 'TAKSİT ${row.installmentLabel!}',
                               ),
                             ),
+                          if (row.isFuture)
+                            KeyedSubtree(
+                              key: Key('future_${row.observationId}'),
+                              child: const _Pill(
+                                label: 'Gelecek ödeme',
+                                background: AppColors.surfaceAlt,
+                                foreground: AppColors.textMuted,
+                              ),
+                            ),
                           if (row.isPending)
                             const _Pill(
                               label: 'Bekliyor',
@@ -473,6 +478,16 @@ class _BankImportScreenState extends ConsumerState<BankImportScreen> {
                             ),
                         ],
                       ),
+                      if (row.installmentDetail != null) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          row.installmentDetail!,
+                          key: Key('installment_detail_${row.observationId}'),
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.text,
+                          ),
+                        ),
+                      ],
                       if (row.installment != null && selectable) ...[
                         const SizedBox(height: AppSpacing.xs),
                         Text(
@@ -501,32 +516,38 @@ class _BankImportScreenState extends ConsumerState<BankImportScreen> {
                     ],
                   ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${row.isCredit ? '+' : ''}${formatMoneyTl(amount)}',
-                      style: AppTextStyles.bodyStrong.copyWith(
-                        color: row.isCredit
-                            ? AppColors.success
-                            : muted
-                            ? AppColors.textMuted
-                            : AppColors.text,
-                      ),
-                    ),
-                    if (selectable)
-                      IconButton(
-                        key: Key('bank_row_edit_${row.observationId}'),
-                        tooltip: 'Düzenle',
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(
-                          Icons.edit_outlined,
-                          size: AppSizes.iconS,
-                          color: AppColors.primary,
+                // The amount may wrap at large system fonts instead of pushing the row out
+                // of the card (P-120).
+                Flexible(
+                  flex: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${row.isCredit ? '+' : ''}${formatMoneyTl(amount)}',
+                        textAlign: TextAlign.end,
+                        style: AppTextStyles.bodyStrong.copyWith(
+                          color: row.isCredit
+                              ? AppColors.success
+                              : muted
+                              ? AppColors.textMuted
+                              : AppColors.text,
                         ),
-                        onPressed: () => _edit(row),
                       ),
-                  ],
+                      if (selectable)
+                        IconButton(
+                          key: Key('bank_row_edit_${row.observationId}'),
+                          tooltip: 'Düzenle',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            size: AppSizes.iconS,
+                            color: AppColors.primary,
+                          ),
+                          onPressed: () => _edit(row),
+                        ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -815,41 +836,48 @@ class _BankPicker extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.m),
         // The value is text: a null value would be taken for "the menu was dismissed".
-        PopupMenuButton<String>(
-          key: const Key('bank_chip'),
-          onSelected: (value) => onChanged(
-            BankKey.values.where((b) => b.wireName == value).firstOrNull,
-          ),
-          itemBuilder: (_) => [
-            for (final option in BankKey.values)
-              PopupMenuItem(
-                key: Key('bank_option_${option.wireName}'),
-                value: option.wireName,
-                child: Text(option.label),
+        Flexible(
+          child: PopupMenuButton<String>(
+            key: const Key('bank_chip'),
+            onSelected: (value) => onChanged(
+              BankKey.values.where((b) => b.wireName == value).firstOrNull,
+            ),
+            itemBuilder: (_) => [
+              for (final option in BankKey.values)
+                PopupMenuItem(
+                  key: Key('bank_option_${option.wireName}'),
+                  value: option.wireName,
+                  child: Text(option.label),
+                ),
+              const PopupMenuItem(
+                key: Key('bank_option_other'),
+                value: 'other',
+                child: Text('Diğer banka'),
               ),
-            const PopupMenuItem(
-              key: Key('bank_option_other'),
-              value: 'other',
-              child: Text('Diğer banka'),
-            ),
-          ],
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.m,
-              vertical: AppSpacing.s,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: AppRadius.circular(AppRadius.pill),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(bank?.label ?? 'Diğer banka', style: AppTextStyles.label),
-                const SizedBox(width: AppSpacing.xxs),
-                const Icon(Icons.expand_more, size: AppSizes.iconS),
-              ],
+            ],
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.m,
+                vertical: AppSpacing.s,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: AppRadius.circular(AppRadius.pill),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      bank?.label ?? 'Diğer banka',
+                      style: AppTextStyles.label,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xxs),
+                  const Icon(Icons.expand_more, size: AppSizes.iconS),
+                ],
+              ),
             ),
           ),
         ),

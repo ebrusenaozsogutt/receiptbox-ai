@@ -101,6 +101,11 @@ class ReceiptExtraction(BaseModel):
     # VAT printed apart when the items are listed before VAT. Both copied from the receipt.
     discount_total: Decimal | None = None
     vat_added: Decimal | None = None
+    # P-125: the plan printed on the slip ("3 x 10.133,30 TL", "03 TAKSİTLİ X 31.666,66 TL"): one
+    # installment as printed, and count x amount when that is more than the total (a financing
+    # cost, P-075). Both are read from the text, never computed by the model.
+    installment_amount: Decimal | None = None
+    installment_total_payable: Decimal | None = None
 
 
 # ---- the comparison commentary (P11) ----------------------------------------------------------

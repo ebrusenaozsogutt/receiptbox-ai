@@ -18,6 +18,7 @@ from datetime import date, time, timedelta
 from decimal import Decimal, InvalidOperation
 
 from app.ai.schemas import Confidence, RawReceiptExtraction, ReceiptExtraction, ReceiptItem
+from app.ai.slip_installments import SlipInstallments, find_slip_installments
 from app.core.money import MoneyParseError, parse_money_to_minor
 from app.core.text import turkish_upper
 
@@ -275,8 +276,14 @@ def validate_receipt(raw: RawReceiptExtraction, masked_text: str, today: date) -
     )
 
     # --- installments --------------------------------------------------------------------------
-    installment_count, confidence["installment_count"] = _check_installments(
-        raw.installment_count, folded_text, issues
+    installment_count, confidence["installment_count"], slip = _check_installments(
+        raw.installment_count, folded_text, total_minor, issues
+    )
+    slip_amount = (
+        slip.amount_minor if slip is not None and slip.count == installment_count else None
+    )
+    slip_payable = (
+        slip.total_payable_minor if slip is not None and slip.count == installment_count else None
     )
 
     extraction = ReceiptExtraction(
@@ -298,6 +305,8 @@ def validate_receipt(raw: RawReceiptExtraction, masked_text: str, today: date) -
         ],
         discount_total=_decimal(discount_minor) if discount_minor else None,
         vat_added=_decimal(vat_added_minor),
+        installment_amount=_decimal(slip_amount),
+        installment_total_payable=_decimal(slip_payable),
     )
     return ValidationResult(
         extraction=extraction,
@@ -510,17 +519,35 @@ def _check_payment(declared: str, folded_text: str, issues: list[str]) -> tuple[
 
 
 def _check_installments(
-    declared: int | None, folded_text: str, issues: list[str]
-) -> tuple[int | None, Confidence]:
-    marker_present = re.search(r"\bTAKSIT", folded_text) is not None
-    if declared is None or declared == 1:  # 1 = a single payment, nothing to report
-        if declared is None and marker_present:
-            issues.append("installment_marker_without_count")
-            return None, Confidence.MEDIUM
-        return None, Confidence.HIGH
-    if not 2 <= declared <= MAX_INSTALLMENTS:
+    declared: int | None, folded_text: str, total_minor: int | None, issues: list[str]
+) -> tuple[int | None, Confidence, SlipInstallments | None]:
+    """The installment count (P-044), now with the plan the slip prints (P-125): the slip's own
+    words are the evidence. A count the model did not see but the text prints is taken (it is in
+    the text); a count the model gave that the text contradicts is replaced by the printed one."""
+    slip = find_slip_installments(folded_text, total_minor)
+    if slip is not None:
+        issues.extend(slip.issues)
+    printed = slip.count if slip is not None else None
+    if declared is not None and declared != 1 and not 2 <= declared <= MAX_INSTALLMENTS:
         issues.append("installment_out_of_range")
-        return None, Confidence.LOW
+        declared = None
+    if declared is None or declared == 1:  # 1 = a single payment, nothing to report
+        if printed is not None:
+            return printed, Confidence.HIGH, slip
+        if slip is not None or re.search(r"\bTAKSIT", folded_text):
+            issues.append("installment_marker_without_count")
+            return None, Confidence.MEDIUM, slip
+        return None, Confidence.HIGH, None
+    if printed is not None:
+        if printed == declared:
+            return declared, Confidence.HIGH, slip
+        issues.append("installment_count_corrected")
+        return printed, Confidence.MEDIUM, slip
+    numbers = {int(n) for n in re.findall(r"\bTAKSIT[^0-9\n]{0,25}(\d{1,2})\b", folded_text)}
+    if declared in numbers:
+        return declared, Confidence.HIGH, slip
+    issues.append("installment_not_in_text")
+    return None, Confidence.LOW, slip
     numbers = re.findall(r"\bTAKSIT[^0-9\n]{0,25}(\d{1,2})\b", folded_text)
     if str(declared) in numbers:
         return declared, Confidence.HIGH

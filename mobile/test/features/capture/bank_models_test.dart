@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:receiptbox/features/capture/domain/bank_models.dart';
+import 'package:receiptbox/features/installments/domain/installment_models.dart';
 import 'package:receiptbox/features/transactions/domain/spending_category.dart';
 
 Map<String, dynamic> _row({
@@ -42,6 +44,44 @@ Map<String, dynamic> _row({
 };
 
 void main() {
+  setUpAll(() => initializeDateFormatting('tr_TR'));
+
+  group('upcoming installment rows (P-123 / P-124)', () {
+    test('the original purchase, the plan total and the future flag', () {
+      final row = BankRow.fromJson({
+        ..._row(merchant: 'ORNEK SUT', amount: 2550000, date: '2027-02-19'),
+        'installment_seq': 4,
+        'installment_count': 4,
+        'original_purchase_date': '2026-11-19',
+        'plan_total_minor': 10200000,
+        'is_future': true,
+        'installment': {'state': 'SAME_PLAN', 'seq': 4, 'count': 4},
+      });
+
+      expect(row.isFuture, isTrue);
+      expect(row.originalPurchaseDate, DateTime(2026, 11, 19));
+      expect(
+        row.installmentDetail,
+        'Taksit 4/4 · asıl alışveriş 19 Kas 2026 · 102.000 TL',
+      );
+      expect(row.installment!.state, InstallmentPreviewState.samePlan);
+    });
+
+    test('a total with kuruş keeps them', () {
+      final row = BankRow.fromJson({
+        ..._row(seq: 3, count: 3, amount: 738466),
+        'plan_total_minor': 2215398,
+      });
+      expect(row.installmentDetail, 'Taksit 3/3 · 22.153,98 TL');
+    });
+
+    test('an older server sends none of it', () {
+      final row = BankRow.fromJson(_row(seq: 2, count: 3));
+      expect(row.isFuture, isFalse);
+      expect(row.installmentDetail, isNull);
+    });
+  });
+
   group('BankRow.fromJson', () {
     test('a purchase', () {
       final row = BankRow.fromJson(_row(seq: 2, count: 3));
