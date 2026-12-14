@@ -96,6 +96,11 @@ class ReceiptExtraction(BaseModel):
     payment_method: PaymentMethod = "UNKNOWN"
     installment_count: int | None
     items: list[ReceiptItem] = []
+    # What the item check counted besides the items (owner report 2026-12-13, P-121), so the
+    # review screen checks the sum the same way: the discount lines (not stored as items) and the
+    # VAT printed apart when the items are listed before VAT. Both copied from the receipt.
+    discount_total: Decimal | None = None
+    vat_added: Decimal | None = None
 
 
 # ---- the comparison commentary (P11) ----------------------------------------------------------

@@ -80,6 +80,19 @@ def change_words(delta_minor: int) -> str:
     return f"{money(abs(delta_minor))} {direction}"
 
 
+# A change in percent is only told when it means something (owner report 2026-12-13, P-122):
+# against a previous period of 300 TL, "+%8117" says nothing the TL difference does not.
+MIN_PREVIOUS_FOR_PCT_MINOR = 10_000  # 100,00 TL
+MAX_SHOWN_PCT = 200.0  # more than three times as much: only the TL difference
+
+
+def shown_pct(delta_pct: float | None, previous_minor: int) -> float | None:
+    """The percentage to show, or None when it is meaningless (same rule as the app)."""
+    if delta_pct is None or previous_minor < MIN_PREVIOUS_FOR_PCT_MINOR:
+        return None
+    return delta_pct if abs(delta_pct) <= MAX_SHOWN_PCT else None
+
+
 def build_facts(result: CompareOut) -> str:
     """The whole input of the model: computed numbers and category names, nothing else. The
     periods carry their names and differences have no sign (real-data finding 2026-12-12: with

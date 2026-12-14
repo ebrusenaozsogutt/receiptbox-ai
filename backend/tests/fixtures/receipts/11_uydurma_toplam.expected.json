@@ -20,7 +20,9 @@
         "unit_price": null,
         "total_price": "150.00"
       }
-    ]
+    ],
+    "discount_total": null,
+    "vat_added": null
   },
   "confidence": {
     "merchant": "HIGH",

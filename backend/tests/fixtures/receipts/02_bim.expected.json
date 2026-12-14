@@ -32,7 +32,9 @@
         "unit_price": "44.90",
         "total_price": "38.17"
       }
-    ]
+    ],
+    "discount_total": null,
+    "vat_added": null
   },
   "confidence": {
     "merchant": "HIGH",

@@ -1,0 +1,49 @@
+{
+  "extraction": {
+    "merchant_raw": "CINAR FIRIN UNLU MAMULLER LTD.STI.",
+    "date": "2026-11-18",
+    "time": "09:15:00",
+    "total": "153.08",
+    "currency": "TRY",
+    "payment_method": "CASH",
+    "installment_count": null,
+    "items": [
+      {
+        "name_raw": "TAM BUGDAY EKMEK",
+        "quantity": "3",
+        "unit_price": null,
+        "total_price": "36.00"
+      },
+      {
+        "name_raw": "POGACA PEYNIRLI",
+        "quantity": "4",
+        "unit_price": null,
+        "total_price": "60.00"
+      },
+      {
+        "name_raw": "ELMA KG",
+        "quantity": "0.85",
+        "unit_price": null,
+        "total_price": "42.08"
+      },
+      {
+        "name_raw": "AYRAN 300ML",
+        "quantity": "1",
+        "unit_price": null,
+        "total_price": "15.00"
+      }
+    ],
+    "discount_total": null,
+    "vat_added": null
+  },
+  "confidence": {
+    "merchant": "HIGH",
+    "date": "HIGH",
+    "time": "HIGH",
+    "total": "HIGH",
+    "payment_method": "HIGH",
+    "installment_count": "HIGH",
+    "items": "HIGH"
+  },
+  "issues": []
+}

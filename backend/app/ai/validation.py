@@ -66,6 +66,7 @@ class ValidationResult:
     total_minor: int | None = None
     items: list[ParsedItem] = field(default_factory=list)
     discount_minor: int = 0  # sum of discount lines (INDIRIM...), not stored as items
+    vat_added_minor: int | None = None  # the KDV amount that explained the sum (items_before_vat)
 
 
 # ---- text helpers ----------------------------------------------------------------------------
@@ -239,9 +240,22 @@ def validate_receipt(raw: RawReceiptExtraction, masked_text: str, today: date) -
 
     # --- items ---------------------------------------------------------------------------------
     items, discount_minor = _parse_items(raw, issues)
-    confidence["items"] = rate_items(
-        items, discount_minor, total_minor, issues, vat_amounts=_vat_amounts_in(masked_text)
+    vat_amounts = _vat_amounts_in(masked_text)
+    attempt: list[str] = []
+    confidence["items"], vat_added_minor = rate_items(
+        items, discount_minor, total_minor, attempt, vat_amounts=vat_amounts
     )
+    if "items_sum_mismatch" in attempt:
+        printed = _printed_line_amounts(items, _money_values_in(masked_text))
+        if printed is not None:
+            retry: list[str] = []
+            level, vat = rate_items(
+                printed, discount_minor, total_minor, retry, vat_amounts=vat_amounts
+            )
+            if level == Confidence.HIGH:
+                items, confidence["items"], vat_added_minor = printed, level, vat
+                attempt = [*retry, "item_totals_as_printed"]
+    issues.extend(attempt)
 
     # --- date ----------------------------------------------------------------------------------
     parsed_date = _check_date(raw.date, masked_text, today, issues)
@@ -282,6 +296,8 @@ def validate_receipt(raw: RawReceiptExtraction, masked_text: str, today: date) -
             )
             for item in items
         ],
+        discount_total=_decimal(discount_minor) if discount_minor else None,
+        vat_added=_decimal(vat_added_minor),
     )
     return ValidationResult(
         extraction=extraction,
@@ -290,7 +306,39 @@ def validate_receipt(raw: RawReceiptExtraction, masked_text: str, today: date) -
         total_minor=total_minor,
         items=items,
         discount_minor=discount_minor,
+        vat_added_minor=vat_added_minor,
     )
+
+
+def _printed_line_amounts(items: list[ParsedItem], printed: set[int]) -> list[ParsedItem] | None:
+    """Real-data finding 2026-12-13 (dev split, P-121): on receipts with the columns
+    `Miktar  Fiyat` the one amount of a line is what the line costs, but the model put it in
+    `unit_price` and wrote quantity x amount as `total_price` (`3  48,00` became 144,00), a number
+    that is printed nowhere. Here such a line takes the amount that IS printed as its total and
+    loses the unit price. Nothing is computed; the caller keeps the result only if the items then
+    add up to the total."""
+    changed = False
+    result: list[ParsedItem] = []
+    for item in items:
+        if (
+            item.unit_price_minor is not None
+            and item.total_price_minor is not None
+            and item.quantity not in (None, Decimal(1))
+            and item.total_price_minor not in printed
+            and item.unit_price_minor in printed
+        ):
+            result.append(
+                ParsedItem(
+                    name_raw=item.name_raw,
+                    quantity=item.quantity,
+                    unit_price_minor=None,
+                    total_price_minor=item.unit_price_minor,
+                )
+            )
+            changed = True
+        else:
+            result.append(item)
+    return result if changed else None
 
 
 def _parse_items(raw: RawReceiptExtraction, issues: list[str]) -> tuple[list[ParsedItem], int]:
@@ -309,7 +357,9 @@ def _parse_items(raw: RawReceiptExtraction, issues: list[str]) -> tuple[list[Par
         is_negative = _is_negative(raw_item.total_price)
         if is_negative or re.search(r"\b(INDIRIM|ISKONTO|KAMPANYA)\b", fold(name)):
             # Only the size of the discount matters.
-            amount = (raw_item.total_price or "").strip().lstrip("-−–(").rstrip(")")
+            # The sign may also be printed after the amount (`50,05-`, real-data finding
+            # 2026-12-13): it was left on and the discount was lost as "unparseable".
+            amount = (raw_item.total_price or "").strip().lstrip("-−–(").rstrip(")-−–").strip()
             discount_minor += _money_or_none(amount, issues) or 0
             discount_names.add(fold(name))
             continue
@@ -364,31 +414,32 @@ def rate_items(
     issues: list[str],
     *,
     vat_amounts: set[int] | frozenset[int] = frozenset(),
-) -> Confidence:
+) -> tuple[Confidence, int | None]:
     """Spec 5.3: the items (minus discounts) must add up to the total. Some receipts list the
     items before VAT and add the VAT at the end: then items + one VAT amount printed on a KDV line
-    must give the total (owner report 2026-12-04, issue `items_before_vat`)."""
+    must give the total (owner report 2026-12-04, issue `items_before_vat`).
+
+    Returns the confidence and the VAT amount that explained the sum (None when none was needed),
+    so the review screen can show and use it too (P-121)."""
     if not items:
         issues.append("no_items")
-        return Confidence.LOW
+        return Confidence.LOW, None
     if any(item.total_price_minor is None for item in items):
         issues.append("item_price_missing")
-        return Confidence.MEDIUM
+        return Confidence.MEDIUM, None
     if total_minor is None:
         issues.append("total_missing_for_sum_check")
-        return Confidence.MEDIUM
+        return Confidence.MEDIUM, None
     items_sum = sum(item.total_price_minor or 0 for item in items) - discount_minor
     tolerance = max(ITEM_SUM_TOLERANCE_MINOR, round(total_minor * ITEM_SUM_TOLERANCE_SHARE))
     if abs(items_sum - total_minor) <= tolerance:
-        return Confidence.HIGH
-    if any(
-        0 < vat < total_minor and abs(items_sum + vat - total_minor) <= tolerance
-        for vat in vat_amounts
-    ):
-        issues.append("items_before_vat")
-        return Confidence.HIGH
+        return Confidence.HIGH, None
+    for vat in sorted(vat_amounts):
+        if 0 < vat < total_minor and abs(items_sum + vat - total_minor) <= tolerance:
+            issues.append("items_before_vat")
+            return Confidence.HIGH, vat
     issues.append("items_sum_mismatch")
-    return Confidence.LOW
+    return Confidence.LOW, None
 
 
 def _check_date(raw: str | None, masked_text: str, today: date, issues: list[str]) -> date | None:

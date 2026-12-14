@@ -14,7 +14,9 @@
         "unit_price": "43.15",
         "total_price": "1398.06"
       }
-    ]
+    ],
+    "discount_total": null,
+    "vat_added": null
   },
   "confidence": {
     "merchant": "HIGH",

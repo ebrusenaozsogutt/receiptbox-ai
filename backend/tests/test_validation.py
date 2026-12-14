@@ -3,6 +3,7 @@ failing, plus all synthetic fixtures against their hand-written expected results
 
 import json
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -614,3 +615,88 @@ def test_every_fixture_gives_the_expected_extraction_and_confidence(name: str) -
         "confidence"
     ]
     assert result.issues == expected["issues"]
+
+
+# ---- what the review screen needs to check the sum the same way (P-121) ------------------------
+
+
+def test_the_discount_and_the_vat_that_explained_the_sum_are_returned() -> None:
+    vat = check(raw(total="120,00", items=[item("VIDA SETI", "100,00")]), VAT_TEXT)
+    assert vat.extraction.vat_added == Decimal("20.00")
+    assert vat.vat_added_minor == 2000
+    assert vat.extraction.discount_total is None
+
+    discount = check(discount_answer(), DISCOUNT_TEXT)
+    assert discount.extraction.discount_total == Decimal("259.00")
+    assert discount.extraction.vat_added is None
+
+    plain = check(raw())
+    assert plain.extraction.discount_total is None
+    assert plain.extraction.vat_added is None
+
+
+TRAILING_MINUS_TEXT = """DEMO MARKET
+TARIH 14.11.2026 SAAT 18:42
+15 ADET * 12,00
+KEK RULO      *180,00
+Satir Indirimi  *50,05-
+TOPLAM  *129,95
+"""
+
+
+def test_a_discount_with_the_minus_sign_after_the_amount_is_counted() -> None:
+    # Real-data finding 2026-12-13: "50,05-" kept its sign and was lost as unparseable.
+    answer = raw(
+        total="129,95",
+        items=[item("KEK RULO", "180,00", qty="15"), item("Satir Indirimi", "50,05-")],
+    )
+    result = check(answer, TRAILING_MINUS_TEXT)
+
+    assert result.discount_minor == 5005
+    assert "item_price_unparseable" not in result.issues
+    assert result.confidence["items"] == Confidence.HIGH
+
+
+COLUMNS_TEXT = """DEMO FIRIN
+TARIH 14.11.2026 SAAT 18:42
+Urun Aciklamasi  Miktar  Fiyat
+TAS EKMEK  3  48,00
+ARMUT  0,61  60,97
+SUT  1  30,00
+TUTAR: 138,97TL
+"""
+
+
+def priced(name: str, qty: str, unit: str | None, total: str) -> RawReceiptItem:
+    return RawReceiptItem(name_raw=name, quantity=qty, unit_price=unit, total_price=total)
+
+
+def test_a_line_amount_the_model_multiplied_is_replaced_by_the_printed_one() -> None:
+    # Real-data finding 2026-12-13 (dev split): "3  48,00" became 3 x 48,00 = 144,00.
+    answer = raw(
+        total="138,97",
+        items=[
+            priced("TAS EKMEK", "3", "48,00", "144,00"),
+            priced("ARMUT", "0,61", "60,97", "37,19"),
+            priced("SUT", "1", "30,00", "30,00"),
+        ],
+    )
+    result = check(answer, COLUMNS_TEXT)
+
+    assert [i.total_price_minor for i in result.items] == [4800, 6097, 3000]
+    assert [i.unit_price_minor for i in result.items] == [None, None, 3000]
+    assert result.confidence["items"] == Confidence.HIGH
+    assert "item_totals_as_printed" in result.issues
+    assert "items_sum_mismatch" not in result.issues
+
+
+def test_printed_amounts_are_not_used_when_they_do_not_add_up_either() -> None:
+    answer = raw(
+        total="999,00",
+        items=[priced("TAS EKMEK", "3", "48,00", "144,00")],
+    )
+    result = check(answer, COLUMNS_TEXT.replace("138,97", "999,00"))
+
+    assert result.items[0].total_price_minor == 14400  # the model's answer stays
+    assert "items_sum_mismatch" in result.issues
+    assert "item_totals_as_printed" not in result.issues

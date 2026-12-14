@@ -1,0 +1,31 @@
+{
+  "extraction": {
+    "merchant_raw": "YILMAZ HIRDAVAT INSAAT SAN. VE TIC. LTD. STI.",
+    "date": "2026-11-16",
+    "time": "14:20:00",
+    "total": "1450.00",
+    "currency": "TRY",
+    "payment_method": "CARD",
+    "installment_count": null,
+    "items": [
+      {
+        "name_raw": "MATKAP SETI",
+        "quantity": null,
+        "unit_price": null,
+        "total_price": "1450.00"
+      }
+    ],
+    "discount_total": null,
+    "vat_added": null
+  },
+  "confidence": {
+    "merchant": "HIGH",
+    "date": "HIGH",
+    "time": "HIGH",
+    "total": "HIGH",
+    "payment_method": "HIGH",
+    "installment_count": "HIGH",
+    "items": "HIGH"
+  },
+  "issues": []
+}

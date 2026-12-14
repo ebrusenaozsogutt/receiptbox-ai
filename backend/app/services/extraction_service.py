@@ -261,6 +261,8 @@ class ExtractionService:
         merchant = time_ = installment = None
         payment = "UNKNOWN"
         items: list[ParsedItem] = []
+        discount_minor = 0
+        vat_added_minor: int | None = None
         if llm is None:
             issues.extend(["merchant_missing", "no_items"])
         else:
@@ -272,7 +274,10 @@ class ExtractionService:
             for name in ("merchant", "time", "payment_method", "installment_count"):
                 confidence[name] = llm.confidence[name]
             # The items are checked against the QR total, the only total we trust here.
-            confidence["items"] = _rate_qr_items(items, llm.discount_minor, qr, issues)
+            discount_minor = llm.discount_minor
+            confidence["items"], vat_added_minor = _rate_qr_items(
+                items, llm.discount_minor, qr, issues
+            )
             if llm.total_minor is not None and llm.total_minor != qr.total_minor:
                 issues.append("llm_total_differs_from_qr")
             if llm.extraction.date is not None and qr_date is not None:
@@ -300,6 +305,8 @@ class ExtractionService:
                 )
                 for item in items
             ],
+            discount_total=Decimal(discount_minor).scaleb(-2) if discount_minor else None,
+            vat_added=None if vat_added_minor is None else Decimal(vat_added_minor).scaleb(-2),
         )
         return extraction, {name: confidence[name] for name in FIELDS}, items
 
@@ -430,18 +437,20 @@ class ExtractionService:
 
 def _rate_qr_items(
     items: list[ParsedItem], discount_minor: int, qr: GibQr, issues: list[str]
-) -> Confidence:
+) -> tuple[Confidence, int | None]:
     """Item lines of an invoice usually add up to the amount BEFORE tax (`malhizmettoplam`), not
-    to the amount to pay: either match is fine."""
+    to the amount to pay: either match is fine. In the second case the tax (amount to pay minus
+    the amount before tax, both from the QR) is returned, so the review screen can count it too."""
     attempt: list[str] = []
-    level = rate_items(items, discount_minor, qr.total_minor, attempt)
+    level, _ = rate_items(items, discount_minor, qr.total_minor, attempt)
     if level != Confidence.HIGH and qr.goods_total_minor:
         before_tax: list[str] = []
-        alternative = rate_items(items, discount_minor, qr.goods_total_minor, before_tax)
+        alternative, _ = rate_items(items, discount_minor, qr.goods_total_minor, before_tax)
         if alternative == Confidence.HIGH:
-            return alternative
+            tax = qr.total_minor - qr.goods_total_minor
+            return alternative, tax if tax > 0 else None
     issues.extend(attempt)
-    return level
+    return level, None
 
 
 def _check_size(text: str) -> None:

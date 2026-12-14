@@ -1,0 +1,11 @@
+{
+  "merchant_raw": "YILMAZ HIRDAVAT INSAAT SAN. VE TIC. LTD. STI.",
+  "date": "16-11-2026",
+  "time": "14:20",
+  "total": "*1.450, 00",
+  "payment_method": "CARD",
+  "installment_count": null,
+  "items": [
+    {"name_raw": "MATKAP SETI", "quantity": null, "unit_price": null, "total_price": "1 450, 00"}
+  ]
+}
