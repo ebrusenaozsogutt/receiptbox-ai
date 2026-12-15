@@ -36,6 +36,26 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-15 — The first installment is due in the purchase month by default (P-127)
+- Done: default first installment month = purchase month everywhere a plan is made without bank rows (review, manual entry, "Taksitli yap", slips, API default); "İlk taksit ayı" lists "<month> (alışveriş ayı)" first and selected, the next month second, and the app always sends the selected month. Schedules from bank rows are unchanged. Checked through the tests: bank-row matching (+-1 month), Home payments and coming months, the schedule, INSTALLMENT_END reminders, remaining totals, the assistant's tools.
+- Dev database: backup first (`receiptbox-20261215-p127.dump`), dry run, then `uv run python -m scripts.move_first_due_month --apply`. **10 plans moved, 0 skipped** because of bank rows; 4 of the 14 plans already started in the purchase month. Plan and payment totals are the same before and after; reminders recomputed. Plan id, old -> new first month:
+  - `cb0e76e7-5677-414d-9f11-3002b66aae4c` (COMPLETED) 2026-09 -> 2026-08
+  - `5514b3c8-0e07-4d05-83da-1e415c434bc8` 2026-11 -> 2026-10
+  - `cea1aa7d-9cd6-4e29-a92e-cc0e8cfb4f96` 2026-11 -> 2026-10
+  - `94dd49cb-fa95-4bdc-8025-fc9eddb6b569` 2026-11 -> 2026-10
+  - `c4fb0343-9a31-42a6-8199-53495a6cc7b2` 2026-11 -> 2026-10
+  - `afc47a47-43ee-4f9a-bb3d-ec93f88bf587` 2026-12 -> 2026-11
+  - `fa4d07b8-3de4-45fe-a1ef-2c399ab15b12` 2026-12 -> 2026-11
+  - `976002b0-91b9-4004-b8aa-f6c582e09a73` 2027-01 -> 2026-12
+  - `cb1212bd-6792-40b6-b483-5a88a0f9ef80` 2027-01 -> 2026-12
+  - `e84323d9-6f2f-4047-bfac-4ccf7d1c6088` 2027-01 -> 2026-12
+- **E3 (assistant): no change in the scores.** Its seeded plans use the default, so the 8 installment questions got new gold answers (SQL, computed at run time) and new tool results. Run `20261215-124256`: answer correctness 85/88 (%96,6), tool selection 88/88, installments 8/8, no unsupported numbers, the same as 2026-12-01; the same 3 questions are wrong (A02, B02, E04). 79 questions came from the cache, 9 real requests (free tier): G01-G08, and E05, which misses the cache with the old default too (the known same-day ordering gap), so not because of this change.
+- Tests: the tests that asserted the old default now assert the new one; added January x 3, a purchase on the 31st, December across the year, "next month" chosen on review / manual entry / API, a bank that starts a month later, and the move script (bank-row plans untouched, running twice is safe). The demo account's payments are now number 3/6, 5/9 and 6/12 (amounts unchanged).
+- Also fixed: the backup and restore commands in README 3.1 were broken (the `\r` of `\receiptbox-backup` had become a control character).
+- Manual test steps for the owner: "Elle ekle" with Taksitli 3 -> "İlk taksit ayı" shows this month "(alışveriş ayı)" selected; save -> Taksitler shows this month and the next two. Repeat and pick the next month -> it starts next month. Open an older installment purchase -> it starts in its purchase month. The backend must be rebuilt: `docker compose -f infra/docker-compose.yml up -d --build`.
+- Undo of the move: restore the backup (README 3.1; it also undoes everything entered later), or change "İlk taksit ayı" on a single purchase.
+- Known gaps / follow-ups: Garanti / Bonus still assumed; a receipt plan is not re-anchored when a later bank row shows another month (it links within one month).
+
 ### 2026-12-14 — Installments from real data: upcoming bank rows, original purchase date, slip plans (P-123 – P-126, O-005 closed)
 - Done: future-dated installment rows are read (were all refused: 0 of 6 rows of the owner's Ziraat screenshot had a date); `19/11 SHOP 02.Tak CITY` gives the original purchase date and a clean merchant; rows of one purchase are one plan (preview ESTIMATE / SAME_PLAN, one estimated purchase dated the original date, total n x amount, first due month from the rows); upcoming payments stay EXPECTED and become OBSERVED when a later screenshot shows them charged; re-imports (also of rows read before this change) make DUPLICATEs; POS slip plans (`(3 TAKSİT)`, `3 x amount`, `03 TAKSİTLİ X amount`, `3*1200 TK`, `TAKSİT SAYISI: 03`, `AYLIK TAKSİT TUTARI`, `TAKSİTLİ SATIŞ`) give the count, the installment amount and a financing cost (total payable); prompts `bank_rows.v2`, `receipt_extract.v5`; import screen line "Taksit 2/4 · asıl alışveriş 19 Kas 2026 · 102.000 TL" and "Gelecek ödeme" pill; three large-font overflows of the import screen fixed.
 - Owner's real data (masked, not in git): Ziraat screenshot 6 rows -> 3 plans (14/10 3 x 7.384,66 = 22.153,98; 19/11 4 x 25.500 = 102.000; 20/10 4 x 46.750 = 187.000), 4 payments still EXPECTED; slips: 3 of 3 now n = 3 with the right amount (0 of 3 before).
