@@ -151,6 +151,70 @@ void main() {
     });
   });
 
+  // Owner's electricity bill, 2026-12-15: OCR read one digit as a letter, so the number failed
+  // the exact rule and left the phone. Every number below is made up.
+  group('TCKN misread by OCR, next to its label', () {
+    final cases = <String, String>{
+      'TCKN  123456G890 ORNEK VD.': 'TCKN  [TCKN] ORNEK VD.',
+      'TCKN: 12345678901': 'TCKN: [TCKN]', // fails the checksum
+      'TCKN: 1234567890': 'TCKN: [TCKN]', // one digit lost
+      'TCKN: 02345678901': 'TCKN: [TCKN]', // the first digit misread as 0
+      'TOKN 12345678901': 'TOKN [TCKN]',
+      'T.C.K.N. 1234567890l': 'T.C.K.N. [TCKN]',
+      'T.C. Kimlik No: 123O5678901': 'T.C. Kimlik No: [TCKN]',
+      'TC KİMLİK NUMARASI : 12345 678901': 'TC KİMLİK NUMARASI : [TCKN]',
+      'TC No 12345678901': 'TC No [TCKN]',
+      'HasTERI TCKN 1opo2345678': 'HasTERI TCKN [TCKN]',
+      'TCKN/VKN: 12345678901-NIHAI TÜKETICI': 'TCKN/VKN: [TCKN]-NIHAI TÜKETICI',
+      'TCKN(VKN:1234567-NIHAI TOKETICI': 'TCKN(VKN:[TCKN]-NIHAI TOKETICI',
+      'NÜŞTERİ VKN/TCKN:1234567890': 'NÜŞTERİ VKN/TCKN:[TCKN]',
+      'TCKN 12345678901 12.05.2026 474,70': 'TCKN [TCKN] 12.05.2026 474,70',
+    };
+    for (final entry in cases.entries) {
+      test(entry.key, () {
+        expect(m(entry.key), entry.value);
+        expect(c(entry.key), {PiiType.tckn: 1});
+        expect(m(entry.value), entry.value, reason: 'masking twice');
+      });
+    }
+
+    test('the number on the next line', () {
+      expect(m('TCKN\n\n1234S678901\nX'), 'TCKN\n\n[TCKN]\nX');
+    });
+
+    for (final line in [
+      'VKN/TCKN: 1234567890', // the seller's tax number: needed for the merchant
+      'VERGİ KİMLİK NO: 1234567890',
+      'MERSİS NO: 0123456789012345  VKN/TCKN: 1234567890',
+      'TCKN',
+      'TCKN TOPLAM 474,70',
+      'TCKN 12.05.2026 14:30',
+      'T.C. ZİRAAT BANKASI 12345678901',
+      'STOK NO 12345678901',
+      'ETTN: 372AC7F8-6666-4950-9CEB-AE76EA400000',
+    ]) {
+      test('left alone: $line', () => expect(m(line), line));
+    }
+
+    test('a seller tax number on the line after "VKN/TCKN:" stays', () {
+      expect(m('VKN/TCKN:\n1234567890'), 'VKN/TCKN:\n1234567890');
+      expect(m('VKN/TCKN:\n12345678901'), 'VKN/TCKN:\n[TCKN]');
+      expect(m('MÜŞTERİ TCKN:\n1234567890'), isNot(contains('1234567890')));
+    });
+
+    test('a barcode on the next line and a number after a masked one stay', () {
+      const barcode = 'TCKN\n8690123456789 SUT *54,90';
+      expect(m(barcode), barcode);
+      const other = 'MEVLANA VD [TCKN]  12345678901';
+      expect(m(other), other);
+    });
+
+    test('what follows a label without a number is left alone', () {
+      const text = 'TOKN\n\nSON ÖDEME TARİHİ\n2138655\n1.474,70\n12345678901';
+      expect(m(text), text);
+    });
+  });
+
   group('phone numbers', () {
     final phones = <String, String>{
       'local mobile': '0532 123 45 67',

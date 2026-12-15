@@ -36,6 +36,14 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-15 — A misread TCKN next to its label is masked (P-128)
+- Done: `pii_masker.dart` masks the number after a TCKN label also when OCR misread, lost or split a digit. The seller's 10-digit tax number, dates, amounts and barcodes stay.
+- Tests added: 27 masker cases with made-up numbers. E4 rerun: TCKN recall 83,7 % -> 100 %, false positives unchanged (0,8 %); `docs/report_assets/e4_*` updated. No model call was made.
+- Stored texts: a dry run of the new masker over the 171 stored texts finds 10 observations with a number next to a TCKN label (2 of them the placeholder 11111111111). They are **not changed yet**: waiting for the owner's yes (backup first).
+- Manual test steps for the owner: rebuild the app on the phone, photograph a bill with a TCKN line and look at the masked text: the number shows as [TCKN].
+- Known gaps / follow-ups: a misread number without a readable label is not caught; OCR noise in card numbers, IBANs and phones is still D-022 (P16); kept photos still show the number (they stay on the owner's server and are never sent to the model).
+- Also seen: uploads on 2026-12-15 from 14:56 failed because the daily cap of 100 free requests was used up (a receipt usually takes 2: reading and category); it resets at 11:00 Turkish time.
+
 ### 2026-12-15 — The first installment is due in the purchase month by default (P-127)
 - Done: default first installment month = purchase month everywhere a plan is made without bank rows (review, manual entry, "Taksitli yap", slips, API default); "İlk taksit ayı" lists "<month> (alışveriş ayı)" first and selected, the next month second, and the app always sends the selected month. Schedules from bank rows are unchanged. Checked through the tests: bank-row matching (+-1 month), Home payments and coming months, the schedule, INSTALLMENT_END reminders, remaining totals, the assistant's tools.
 - Dev database: backup first (`receiptbox-20261215-p127.dump`), dry run, then `uv run python -m scripts.move_first_due_month --apply`. **10 plans moved, 0 skipped** because of bank rows; 4 of the 14 plans already started in the purchase month. Plan and payment totals are the same before and after; reminders recomputed. Plan id, old -> new first month:

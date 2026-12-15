@@ -6,7 +6,8 @@
 /// 3. e-mail addresses                                                      -> [EMAIL]
 /// 4. IBAN (TR + 24 digits, also partly starred)                            -> [IBAN]
 /// 5. card numbers (13-19 digits passing Luhn, and partly starred forms)    -> [CARD]
-/// 6. TCKN (11 digits passing the official checksum)                        -> [TCKN]
+/// 6. TCKN (11 digits passing the official checksum; next to its label also
+///    a misread one: a wrong, lost or letter-like digit)                    -> [TCKN]
 /// 7. Turkish phone numbers (+90 / 0090 / 0xxx / 5xx)                       -> [PHONE]
 ///
 /// The masker is deliberately biased towards masking: a wrongly masked number costs a little
@@ -51,6 +52,9 @@ class MaskResult {
   int get total => counts.values.fold(0, (sum, count) => sum + count);
 }
 
+/// What a label at the end of a line says about the number that may open the next line.
+enum _PendingId { none, tckn, tcknOrTaxNumber }
+
 class PiiMasker {
   const PiiMasker();
 
@@ -64,11 +68,14 @@ class PiiMasker {
         .split('\n');
     final masked = <String>[];
     var maskNextLine = false; // a name label stood alone on the previous line
+    var idOnNextLine = _PendingId.none; // a TCKN label ended the previous line
     final nameLines = bank ? _slipNameLines(lines) : const <int>{};
 
     for (var index = 0; index < lines.length; index++) {
       final line = lines[index];
       final folded = foldForMatching(line);
+      final idExpected = idOnNextLine;
+      if (line.trim().isNotEmpty) idOnNextLine = _pendingId(folded);
 
       // 1. Balance / limit / account-number lines go away completely.
       if (_balanceLine.hasMatch(folded) ||
@@ -123,6 +130,9 @@ class PiiMasker {
         }
         current = _replace(current, _bankAccountNumber, PiiType.balance, count);
       }
+
+      // A TCKN next to its label, before the exact patterns: OCR may have misread it.
+      current = _maskLabelledTckn(current, idExpected, count);
 
       // 3-7. Inline patterns, most specific first.
       current = _replace(current, _email, PiiType.email, count);
@@ -209,6 +219,129 @@ class PiiMasker {
       return type.token;
     });
   }
+
+  // ---- a TCKN next to its label ------------------------------------------------------------
+
+  /// Masks the number after "TCKN", "T.C. Kimlik No", "TC No"... even when it is not a valid
+  /// TCKN any more: OCR reads a digit as a letter ("G" for 6), loses one or adds a space. The
+  /// exact rule (11 digits and the checksum) stays for numbers without a label.
+  ///
+  /// [expected]: what a label at the end of the previous line says about the start of this one.
+  static String _maskLabelledTckn(
+    String text,
+    _PendingId expected,
+    void Function(PiiType) count,
+  ) {
+    final folded = foldForMatching(text);
+    final out = StringBuffer();
+    var copied = 0;
+    void maskRange(int start, int end) {
+      out
+        ..write(text.substring(copied, start))
+        ..write(PiiType.tckn.token);
+      copied = end;
+      count(PiiType.tckn);
+    }
+
+    if (expected != _PendingId.none) {
+      final start = folded.length - folded.trimLeft().length;
+      // At most 12: a 13-digit number opening the next line is a product barcode.
+      final end = _misreadIdEnd(folded, start, minLength: 9, maxLength: 12);
+      if (end != null &&
+          !(expected == _PendingId.tcknOrTaxNumber &&
+              _tenDigits.hasMatch(folded.substring(start, end)))) {
+        maskRange(start, end);
+      }
+    }
+    for (final label in _tcknLabel.allMatches(folded)) {
+      if (label.start < copied) continue;
+      final kind = _labelKind(folded, label);
+      if (kind == _PendingId.none) continue;
+      final end = _misreadIdEnd(folded, label.end, minLength: 7);
+      if (end == null) continue;
+      if (kind == _PendingId.tcknOrTaxNumber &&
+          _tenDigits.hasMatch(folded.substring(label.end, end))) {
+        continue;
+      }
+      maskRange(label.end, end);
+    }
+    out.write(text.substring(copied));
+    return out.toString();
+  }
+
+  /// "VKN/TCKN: 1234567890" is the seller's tax number (public, needed to recognise the merchant)
+  /// unless the line speaks of the customer; "Vergi Kimlik No" is never a TCKN.
+  static _PendingId _labelKind(String folded, RegExpMatch label) {
+    final before = folded.substring(0, label.start);
+    if (_taxWordBefore.hasMatch(before)) return _PendingId.none;
+    final withVkn =
+        _vknBefore.hasMatch(before) || label.group(0)!.contains('vkn');
+    return withVkn && !_customerBefore.hasMatch(before)
+        ? _PendingId.tcknOrTaxNumber
+        : _PendingId.tckn;
+  }
+
+  /// A label with nothing after it: its number may be on the next line.
+  static _PendingId _pendingId(String folded) {
+    for (final label in _tcknLabel.allMatches(folded)) {
+      if (label.end == folded.length) return _labelKind(folded, label);
+    }
+    return _PendingId.none;
+  }
+
+  /// Where a (possibly misread) ID number that begins at [start] ends, or null when there is no
+  /// such number: mostly digits, up to 11 characters plus extra digits. A space may be inside it.
+  static int? _misreadIdEnd(
+    String folded,
+    int start, {
+    required int minLength,
+    int maxLength = 13,
+  }) {
+    var length = 0;
+    var digits = 0;
+    var end = start;
+    var lastDigitEnd = start;
+    while (end < folded.length) {
+      final char = folded[end];
+      if (_digit.hasMatch(char)) {
+        digits++;
+        length++;
+        lastDigitEnd = end + 1;
+      } else if (length < 11 && _digitLike.hasMatch(char)) {
+        length++;
+      } else if (char == ' ') {
+        // Only a group that completes the number; never a date, a time or an amount.
+        final group = _digitGroup.matchAsPrefix(folded, end + 1);
+        if (group == null || length + group.group(0)!.length > 12) break;
+      } else {
+        break;
+      }
+      end++;
+    }
+    // A word glued to the number ("...901NIHAI") is not part of it; a lone letter may be a digit.
+    if (end - lastDigitEnd > 2) {
+      length -= end - lastDigitEnd;
+      end = lastDigitEnd;
+    }
+    final enough = digits >= 6 && length >= minLength && digits * 2 >= length;
+    return enough && length <= maxLength ? end : null;
+  }
+
+  static final _digit = RegExp(r'\d');
+  static final _digitLike = RegExp(r'[\p{L}|]', unicode: true);
+  static final _digitGroup = RegExp(r'\d+(?![\d.,:/])');
+  static final _tenDigits = RegExp(r'^\d{10}$');
+
+  // Folded. "TCKN", "T.C.K.N.", "TOKN" (OCR), "TC No", "T.C. Kimlik No", "Kimlik Numarası",
+  // then an optional "/VKN" or "No", up to the number.
+  static final _tcknLabel = RegExp(
+    r'(?<![a-z\[])(?:t\.?\s?[cgo0]\.?\s?k\.?\s?[nhm](?:o|umarasi)?|t\.?\s?c\.?\s?(?:k\.?\s?)?no|'
+    r'(?:t\.?\s?[cgo0]\.?\s?)?kimlik(?:\s?(?:no|nu|numarasi))?)(?![a-z])'
+    r'(?:[^\da-z\[]{0,4}(?:vkn|no|numarasi)(?![a-z]))?[^\da-z\[]{0,6}',
+  );
+  static final _taxWordBefore = RegExp(r'vergi\W*$');
+  static final _vknBefore = RegExp(r'vkn\W*$');
+  static final _customerBefore = RegExp(r'(?:ter\S|alici)\W*(?:vkn\W*)?$');
 
   // ---- patterns ----------------------------------------------------------------------------
 

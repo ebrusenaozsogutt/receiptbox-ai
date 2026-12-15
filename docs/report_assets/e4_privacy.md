@@ -7,12 +7,12 @@
 | IBAN | 185 | 169 | %91,4 [%87,0 – %95,1] |
 | Kart numarası | 203 | 186 | %91,6 [%87,7 – %95,1] |
 | Kısmen maskeli kart | 200 | 200 | %100,0 [%100,0 – %100,0] |
-| TCKN | 208 | 174 | %83,7 [%78,8 – %88,5] |
+| TCKN | 208 | 208 | %100,0 [%100,0 – %100,0] |
 | Telefon | 191 | 167 | %87,4 [%82,7 – %91,6] |
 | E-posta | 203 | 203 | %100,0 [%100,0 – %100,0] |
 | Bakiye / limit / hesap satırı | 199 | 199 | %100,0 [%100,0 – %100,0] |
-| **Tümü** | 1782 | | %84,3 [%82,6 – %85,9] |
-| Tümü, anahtar kelimesiz isimler hariç | | | %94,3 [%93,1 – %95,4] |
+| **Tümü** | 1782 | | %86,2 [%84,6 – %87,7] |
+| Tümü, anahtar kelimesiz isimler hariç | | | %96,4 [%95,5 – %97,3] |
 
 **Tablo E4-2. Kişisel olmayan benzer değerlerde yanlış maskeleme oranı.** 2376 değer.
 
@@ -37,7 +37,7 @@
 | Kart numarası | temiz | 159 | %100,0 [%100,0 – %100,0] |
 | Kart numarası | OCR hatalı | 44 | %61,4 [%45,5 – %75,0] |
 | TCKN | temiz | 173 | %100,0 [%100,0 – %100,0] |
-| TCKN | OCR hatalı | 35 | %2,9 [%0,0 – %8,6] |
+| TCKN | OCR hatalı | 35 | %100,0 [%100,0 – %100,0] |
 | Telefon | temiz | 144 | %100,0 [%100,0 – %100,0] |
 | Telefon | OCR hatalı | 47 | %48,9 [%34,0 – %63,8] |
 
