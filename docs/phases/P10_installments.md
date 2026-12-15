@@ -7,7 +7,7 @@
 ## Scope
 
 1. `app/services/installment_service.py`:
-   - `create_plan(transaction, n, first_due_month?, total_payable?)` — rounding: equal parts, last absorbs remainder; default first_due_month = purchase month + 1.
+   - `create_plan(transaction, n, first_due_month?, total_payable?)` — rounding: equal parts, last absorbs remainder; default first_due_month = purchase month (was + 1 until DECISIONS P-127).
    - `PUT /transactions/{id}/installment-plan` (create/replace), `PATCH /installment-plans/{id}` (status CANCELLED, first_due_month, total_payable).
    - Auto-create plan on confirm when extraction has `installment_count > 1` or bank row has a total with "n taksit".
 2. `app/matching/installment_matcher.py` (spec §8.2): candidate plans (merchant sim ≥ 0.8, count = n, amount tolerance max(100 kuruş, 1%), due month of payment k within ±1 month) → link observation to payment k (`OBSERVED`), earlier EXPECTED → `INFERRED`.

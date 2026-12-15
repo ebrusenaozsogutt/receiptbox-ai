@@ -388,7 +388,7 @@ class PurchaseInput {
     this.firstDueMonth,
   });
 
-  /// Only for an installment purchase whose first payment is not in the month after.
+  /// The month of the first installment (day 1); null when not paid in installments.
   final DateTime? firstDueMonth;
 
   final String merchant;

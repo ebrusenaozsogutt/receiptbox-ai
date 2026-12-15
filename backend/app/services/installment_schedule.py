@@ -49,8 +49,9 @@ def months_between(earlier: date, later: date) -> int:
 
 
 def default_first_due_month(purchase_date: date) -> date:
-    """Spec 8.1: the month after the purchase (banks differ: it is editable)."""
-    return first_of_month(add_months(first_of_month(purchase_date), 1))
+    """The purchase month: the owner's bank charges installment 1 right away (P-127, which changed
+    the "month after" default of P-117). Banks differ: it is editable."""
+    return first_of_month(purchase_date)
 
 
 def due_month(first_due_month: date, seq: int) -> date:

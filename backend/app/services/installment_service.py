@@ -153,7 +153,7 @@ class InstallmentService:
         capture_month: date | None = None,
     ) -> InstallmentPlan:
         """Spec 8.1: `count` payments of the total (the last one takes the rounding), the first
-        due the month after the purchase unless told otherwise. `inferred_before`: payments with
+        due in the month of the purchase unless told otherwise. `inferred_before`: payments with
         a smaller number are INFERRED (a later one was seen on a statement), but only those due
         before `capture_month` (P-123: a row listed ahead does not mean the months before it,
         still to come, were paid)."""

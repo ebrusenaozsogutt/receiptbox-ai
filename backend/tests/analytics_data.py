@@ -169,7 +169,7 @@ async def build(
         if tx.kind == TransactionKind.PURCHASE and (estimated or rng.random() < 0.15):
             count = rng.choice([2, 3, 6, 9, 12])
             cancelled = rng.random() < 0.1
-            first_due = add_months(first_of_month(tx.day), 1)
+            first_due = first_of_month(tx.day)
             plan = InstallmentPlan(
                 transaction_id=tx.id,
                 count=count,

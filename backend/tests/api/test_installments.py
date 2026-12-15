@@ -131,16 +131,16 @@ async def test_a_slip_with_six_installments_makes_one_spending_and_six_payments(
     assert made["outcome"] == "CREATED" and made["payment_type"] == "INSTALLMENT"
     plan = made["plan"]
     assert plan["count"] == 6 and plan["status"] == "ACTIVE"
-    assert plan["first_due_month"] == "2026-12-01"  # the month after the purchase
+    assert plan["first_due_month"] == "2026-11-01"  # the purchase month (P-127)
     assert [p["amount_minor"] for p in plan["payments"]] == [PART] * 5 + [208_315]
     assert sum(p["amount_minor"] for p in plan["payments"]) == SLIP_TOTAL
     assert [p["due_month"] for p in plan["payments"]] == [
+        "2026-11-01",
         "2026-12-01",
         "2027-01-01",
         "2027-02-01",
         "2027-03-01",
         "2027-04-01",
-        "2027-05-01",
     ]
     assert set(statuses(plan)) == {"EXPECTED"}
     listing = await purchases(api_client, user)
@@ -150,7 +150,7 @@ async def test_a_slip_with_six_installments_makes_one_spending_and_six_payments(
 async def test_the_first_installment_month_can_be_chosen(
     api_client: AsyncClient, api_app: FastAPI
 ) -> None:
-    """Owner request 2026-12-12: some cards take the first installment in the purchase month."""
+    """P-117: the purchase month is only the default; some cards start the month after."""
     user = await new_account(api_client)
     receipt_id = await insert_receipt(
         api_app, user, merchant_raw="MediaMarkt", amount_minor=SLIP_TOTAL, day=SLIP_DAY, count=2
@@ -165,16 +165,42 @@ async def test_the_first_installment_month_can_be_chosen(
         total_minor=SLIP_TOTAL,
         items=[],
         installment_count=2,
-        first_due_month="2026-11-01",
+        first_due_month="2026-12-01",
     )
 
     assert response.status_code == 201, response.text
     plan = response.json()["plan"]
-    assert plan["first_due_month"] == "2026-11-01"
-    assert [p["due_month"] for p in plan["payments"]] == ["2026-11-01", "2026-12-01"]
+    assert plan["first_due_month"] == "2026-12-01"
+    assert [p["due_month"] for p in plan["payments"]] == ["2026-12-01", "2027-01-01"]
 
 
-async def test_a_manual_installment_purchase_can_start_in_the_purchase_month(
+@pytest.mark.parametrize(
+    ("day", "months"),
+    [
+        ("2026-01-15", ["2026-01-01", "2026-02-01", "2026-03-01"]),
+        ("2026-01-31", ["2026-01-01", "2026-02-01", "2026-03-01"]),
+        ("2025-12-20", ["2025-12-01", "2026-01-01", "2026-02-01"]),
+    ],
+)
+async def test_the_default_plan_starts_in_the_purchase_month(
+    api_client: AsyncClient, day: str, months: list[str]
+) -> None:
+    """P-127: January in 3 installments is January, February, March; the same for a manual entry
+    and for "Taksitli yap" on a saved purchase."""
+    user = await new_account(api_client)
+    made = await manual(api_client, user, date=day, installment_count=3)
+    assert [p["due_month"] for p in made["plan"]["payments"]] == months
+
+    later = await manual(api_client, user, total=80_000, date=day)
+    put = await api_client.put(
+        f"/api/v1/transactions/{later['id']}/installment-plan",
+        json={"count": 3},
+        headers=user.headers,
+    )
+    assert [p["due_month"] for p in put.json()["plan"]["payments"]] == months
+
+
+async def test_a_manual_installment_purchase_can_start_in_the_next_month(
     api_client: AsyncClient,
 ) -> None:
     user = await new_account(api_client)
@@ -184,13 +210,13 @@ async def test_a_manual_installment_purchase_can_start_in_the_purchase_month(
         "total_minor": 100_000,
         "category_key": "TECHNOLOGY",
         "installment_count": 2,
-        "first_due_month": "2026-11-01",
+        "first_due_month": "2026-12-01",
     }
 
     made = await api_client.post("/api/v1/transactions", json=body, headers=user.headers)
 
     assert made.status_code == 201, made.text
-    assert made.json()["plan"]["first_due_month"] == "2026-11-01"
+    assert made.json()["plan"]["first_due_month"] == "2026-12-01"
     bad = await api_client.post(
         "/api/v1/transactions",
         json={**body, "first_due_month": "2026-11-15"},
@@ -239,12 +265,12 @@ async def test_the_schedule_lists_the_payments_by_month_with_the_rounding(
 
     months = {m["month"]: m for m in result["months"]}
     assert len(result["months"]) == 8  # every month of the range, also the empty ones
-    assert months["2026-11-01"]["total_minor"] == 0 and months["2026-11-01"]["items"] == []
-    assert months["2026-12-01"]["total_minor"] == PART
-    assert months["2027-05-01"]["total_minor"] == 208_315  # the sixth absorbs the rounding
+    assert months["2027-05-01"]["total_minor"] == 0 and months["2027-05-01"]["items"] == []
+    assert months["2026-11-01"]["total_minor"] == PART
+    assert months["2027-04-01"]["total_minor"] == 208_315  # the sixth absorbs the rounding
     assert sum(m["total_minor"] for m in result["months"]) == SLIP_TOTAL
     item = months["2027-01-01"]["items"][0]
-    assert (item["merchant_display"], item["seq"], item["count"]) == ("MediaMarkt", 2, 6)
+    assert (item["merchant_display"], item["seq"], item["count"]) == ("MediaMarkt", 3, 6)
     assert item["status"] == "EXPECTED" and item["is_estimated"] is False
     assert result["remaining_minor"] == SLIP_TOTAL
 
@@ -254,17 +280,18 @@ async def test_the_schedule_crosses_the_year_boundary_and_follows_the_statuses(
 ) -> None:
     user = await new_account(api_client)
     made = (await slip(api_client, api_app, user, day=date(2026, 12, 20)))["detail"]
-    row = await bank_row(api_app, user, 1, 6, date(2027, 1, 20), date(2027, 1, 22))
+    row = await bank_row(api_app, user, 2, 6, date(2027, 1, 20), date(2027, 1, 22))
     await save_rows(api_client, user, [row])
 
     result = await schedule(api_client, user, **{"from": "2026-12-15", "to": "2027-02-10"})
 
     assert [m["month"] for m in result["months"]] == ["2026-12-01", "2027-01-01", "2027-02-01"]
     january = result["months"][1]
-    assert january["items"][0]["status"] == "OBSERVED"  # first due month = January 2027
+    assert january["items"][0]["status"] == "OBSERVED"  # payment 2 of a December purchase
     assert january["expected_minor"] == 0
     assert result["months"][2]["expected_minor"] == PART
-    assert made["plan"]["first_due_month"] == "2027-01-01"
+    assert result["months"][0]["items"][0]["status"] == "INFERRED"
+    assert made["plan"]["first_due_month"] == "2026-12-01"
 
 
 async def test_the_default_schedule_is_this_month_and_the_next_five(
@@ -443,7 +470,7 @@ async def test_a_row_without_a_marker_equal_to_a_sixth_is_only_a_suggestion(
     assert saved["created"] == [] and saved["linked"] == []  # nothing was made, nothing linked
     (asked,) = saved["suggested"]
     assert asked["match_type"] == "INSTALLMENT"
-    assert (asked["installment_seq"], asked["installment_count"]) == (2, 6)
+    assert (asked["installment_seq"], asked["installment_count"]) == (3, 6)
     assert asked["transaction"]["id"] == made["id"]
     assert (await purchases(api_client, user))["count"] == 1
     assert (await detail(api_client, user, made["id"]))["plan"] is None  # not decided yet
@@ -464,8 +491,8 @@ async def test_accepting_the_suggestion_makes_the_plan_and_links_the_row(
     assert result["outcome"] == "LINKED" and result["id"] == made["id"]
     assert statuses(result["plan"]) == [
         "INFERRED",
+        "INFERRED",
         "OBSERVED",
-        "EXPECTED",
         "EXPECTED",
         "EXPECTED",
         "EXPECTED",
@@ -501,7 +528,7 @@ async def test_the_pending_installment_suggestion_is_listed(
 
     assert [m["match_type"] for m in listed] == ["INSTALLMENT"]
     assert listed[0]["observation"]["total_minor"] == PART
-    assert listed[0]["features"]["marker"] is False and listed[0]["features"]["seq"] == 2
+    assert listed[0]["features"]["marker"] is False and listed[0]["features"]["seq"] == 3
 
 
 async def test_a_row_that_is_not_a_fraction_of_the_total_is_just_a_purchase(
@@ -748,18 +775,18 @@ async def test_taksitli_can_be_switched_on_later_and_replaced(api_client: AsyncC
     put = await api_client.put(url, json={"count": 6}, headers=user.headers)
     assert put.status_code == 200, put.text
     assert put.json()["plan"]["count"] == 6 and put.json()["payment_type"] == "INSTALLMENT"
-    assert put.json()["plan"]["first_due_month"] == "2026-12-01"
+    assert put.json()["plan"]["first_due_month"] == "2026-11-01"
 
     again = await api_client.put(
         url,
-        json={"count": 3, "first_due_month": "2026-11-01", "total_payable_minor": 99_000},
+        json={"count": 3, "first_due_month": "2026-12-01", "total_payable_minor": 99_000},
         headers=user.headers,
     )
     assert again.status_code == 200, again.text
     plan = again.json()["plan"]
     assert (plan["count"], plan["first_due_month"], plan["total_payable_minor"]) == (
         3,
-        "2026-11-01",
+        "2026-12-01",
         99_000,
     )
     assert [p["amount_minor"] for p in plan["payments"]] == [33_000] * 3
@@ -870,7 +897,8 @@ async def test_the_plan_is_completed_after_its_last_due_month(
     api_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     user = await new_account(api_client)
-    made = await manual(api_client, user, installment_count=3)  # due Dec, Jan, Feb
+    # due Dec, Jan, Feb (the user picked the month after the purchase)
+    made = await manual(api_client, user, installment_count=3, first_due_month="2026-12-01")
     still = await schedule(api_client, user)
     assert still["remaining_minor"] == 90_000
 
@@ -1053,4 +1081,4 @@ async def test_a_slip_read_by_the_extraction_endpoint_makes_the_same_plan(
 
     plan = response.json()["plan"]
     assert [p["amount_minor"] for p in plan["payments"]] == [PART] * 5 + [208_315]
-    assert plan["first_due_month"] == "2026-12-01"
+    assert plan["first_due_month"] == "2026-11-01"

@@ -369,7 +369,7 @@ A plan is created when any of these is true:
 - a bank row carries a `k/n` marker and no matching plan exists (plan inferred from the bank row);
 - the user sets "Taksitli" on a transaction (manual).
 
-Plan fields: `count = n`, `installment_minor = round(total/n)` with the last payment absorbing the rounding difference, `first_due_month` = purchase month + 1 by default (editable — banks differ), `total_payable_minor` = total unless the user enters a higher amount (financing cost = `total_payable − total`).
+Plan fields: `count = n`, `installment_minor = round(total/n)` with the last payment absorbing the rounding difference, `first_due_month` = the purchase month by default (DECISIONS P-127; editable — banks differ), `total_payable_minor` = total unless the user enters a higher amount (financing cost = `total_payable − total`).
 
 ### 8.2 Matching a bank row with marker `k/n`
 

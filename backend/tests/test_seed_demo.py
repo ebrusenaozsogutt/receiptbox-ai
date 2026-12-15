@@ -34,9 +34,9 @@ async def test_the_demo_month_has_the_figma_numbers(db_session: AsyncSession) ->
     assert await analytics.spending_total(user.id, october, month_end(october)) == 1_720_000
     due = await analytics.payments_due(user.id, NOVEMBER)
     assert sorted((p.merchant, p.seq, p.count, p.amount_minor) for p in due) == [
-        ("Hepsiburada", 5, 12, 41_250),
-        ("MediaMarkt", 2, 6, 208_317),
-        ("Trendyol", 4, 9, 41_250),
+        ("Hepsiburada", 6, 12, 41_250),
+        ("MediaMarkt", 3, 6, 208_317),
+        ("Trendyol", 5, 9, 41_250),
     ]
     [budget] = await BudgetService(db_session).usage(user.id, NOVEMBER)
     assert (budget.pct, budget.state) == (90, "WARNING")

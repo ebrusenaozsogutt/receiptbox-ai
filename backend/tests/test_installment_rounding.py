@@ -72,9 +72,35 @@ def test_a_negative_total_is_refused() -> None:
 # ---- months --------------------------------------------------------------------------------
 
 
-def test_the_first_due_month_is_the_month_after_the_purchase() -> None:
-    assert default_first_due_month(date(2026, 11, 8)) == date(2026, 12, 1)
-    assert default_first_due_month(date(2026, 12, 31)) == date(2027, 1, 1)
+def _default_schedule(purchase: date, count: int) -> list[date]:
+    first = default_first_due_month(purchase)
+    return [due_month(first, k) for k in range(1, count + 1)]
+
+
+def test_the_first_due_month_is_the_purchase_month() -> None:
+    """P-127: the owner's bank charges installment 1 in the month of the purchase."""
+    assert default_first_due_month(date(2026, 11, 8)) == date(2026, 11, 1)
+    assert _default_schedule(date(2027, 1, 15), 3) == [
+        date(2027, 1, 1),
+        date(2027, 2, 1),
+        date(2027, 3, 1),
+    ]
+
+
+def test_a_purchase_on_the_31st_skips_no_month() -> None:
+    assert _default_schedule(date(2027, 1, 31), 3) == [
+        date(2027, 1, 1),
+        date(2027, 2, 1),
+        date(2027, 3, 1),
+    ]
+
+
+def test_a_december_purchase_crosses_the_year() -> None:
+    assert _default_schedule(date(2026, 12, 31), 3) == [
+        date(2026, 12, 1),
+        date(2027, 1, 1),
+        date(2027, 2, 1),
+    ]
 
 
 def test_due_months_cross_the_year_boundary() -> None:

@@ -126,10 +126,10 @@ docker compose -f infra/docker-compose.yml up -d --build     # rebuild after cha
 **Back up the files and the database together** (a document row in the database points to its file). The backup folder holds your private receipts: keep it outside the repository and never commit it. With Docker running, from the repository root in PowerShell:
 
 ```powershell
-New-Item -ItemType Directory -Force "$HOMEeceiptbox-backup"
-docker compose -f infra/docker-compose.yml run --rm --no-deps -v "$HOMEeceiptbox-backup:/backup" backend tar czf /backup/receipt_files.tar.gz -C /app/storage .
+New-Item -ItemType Directory -Force "$HOME\receiptbox-backup"
+docker compose -f infra/docker-compose.yml run --rm --no-deps -v "$HOME\receiptbox-backup:/backup" backend tar czf /backup/receipt_files.tar.gz -C /app/storage .
 docker compose -f infra/docker-compose.yml exec -T db pg_dump -U receiptbox -Fc -f /tmp/receiptbox.dump receiptbox
-docker compose -f infra/docker-compose.yml cp db:/tmp/receiptbox.dump "$HOMEeceiptbox-backupeceiptbox.dump"
+docker compose -f infra/docker-compose.yml cp db:/tmp/receiptbox.dump "$HOME\receiptbox-backup\receiptbox.dump"
 ```
 
 (The dump is written inside the container and copied out: PowerShell's `>` would change the bytes of a binary dump. The backend's own image does the copying, so nothing new is downloaded.)
@@ -138,8 +138,8 @@ docker compose -f infra/docker-compose.yml cp db:/tmp/receiptbox.dump "$HOMEece
 
 ```powershell
 docker compose -f infra/docker-compose.yml stop backend
-docker compose -f infra/docker-compose.yml run --rm --no-deps --user root -v "$HOMEeceiptbox-backup:/backup" backend sh -c "tar xzf /backup/receipt_files.tar.gz -C /app/storage && chown -R appuser /app/storage"
-docker compose -f infra/docker-compose.yml cp "$HOMEeceiptbox-backupeceiptbox.dump" db:/tmp/receiptbox.dump
+docker compose -f infra/docker-compose.yml run --rm --no-deps --user root -v "$HOME\receiptbox-backup:/backup" backend sh -c "tar xzf /backup/receipt_files.tar.gz -C /app/storage && chown -R appuser /app/storage"
+docker compose -f infra/docker-compose.yml cp "$HOME\receiptbox-backup\receiptbox.dump" db:/tmp/receiptbox.dump
 docker compose -f infra/docker-compose.yml exec -T db pg_restore -U receiptbox -d receiptbox --clean --if-exists /tmp/receiptbox.dump
 docker compose -f infra/docker-compose.yml up -d backend
 ```

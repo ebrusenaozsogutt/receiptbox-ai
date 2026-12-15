@@ -65,7 +65,7 @@ PREVIOUS_MONTH = [
     ("Ornek Lokanta", CategoryKey.FOOD_DRINK, 24, 4_000_00),
 ]
 # (merchant, category, months before the chosen month, count, total): the payment of the chosen
-# month is number `months_before` (the first is due the month after the purchase).
+# month is number `months_before` + 1 (the first is due in the purchase month, P-127).
 INSTALLMENTS = [
     ("MediaMarkt", CategoryKey.TECHNOLOGY, 2, 6, 12_499_00),
     ("Trendyol", CategoryKey.CLOTHING, 4, 9, 3_712_50),

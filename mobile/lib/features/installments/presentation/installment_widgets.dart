@@ -83,8 +83,8 @@ class InstallmentBadge extends StatelessWidget {
   }
 }
 
-/// "İlk taksit ayı": the month after the purchase (the usual case, the default) or the purchase
-/// month itself, for cards that take the first installment right away (owner request
+/// "İlk taksit ayı": the purchase month (the default: the owner's bank charges the first
+/// installment right away, P-127) or the month after, for cards that start later (owner request
 /// 2026-12-12; spec 8.1 "editable, banks differ").
 class FirstDueMonthChooser extends StatelessWidget {
   const FirstDueMonthChooser({
@@ -114,16 +114,16 @@ class FirstDueMonthChooser extends StatelessWidget {
           spacing: AppSpacing.s,
           children: [
             ChoiceChip(
-              key: const Key('first_due_next'),
-              label: Text(formatMonthTr(nextMonth)),
-              selected: !inPurchaseMonth,
-              onSelected: (_) => onChanged(false),
-            ),
-            ChoiceChip(
               key: const Key('first_due_purchase'),
               label: Text('${formatMonthTr(purchaseMonth)} (alışveriş ayı)'),
               selected: inPurchaseMonth,
               onSelected: (_) => onChanged(true),
+            ),
+            ChoiceChip(
+              key: const Key('first_due_next'),
+              label: Text(formatMonthTr(nextMonth)),
+              selected: !inPurchaseMonth,
+              onSelected: (_) => onChanged(false),
             ),
           ],
         ),

@@ -93,20 +93,21 @@ async def test_an_installment_purchase_is_spending_once_and_payments_only_in_due
 
     # spending: the whole total once, in the purchase month; never in a payment month
     assert bought_in["spending"]["total_minor"] == 1_249_900
-    assert bought_in["due_this_month"]["payments"] == []
+    assert [p["seq"] for p in bought_in["due_this_month"]["payments"]] == [1]  # P-127
     assert now["spending"]["total_minor"] == 0
     assert now["spending"]["by_category"] == []
-    # payments: the first one is due this month (the month after the purchase)
+    # payments: the first was due in the purchase month, the second is due this month
     due = now["due_this_month"]
     assert due["total_minor"] == 208_317
     assert [(p["seq"], p["count"], p["merchant_display"]) for p in due["payments"]] == [
-        (1, 6, "MediaMarkt")
+        (2, 6, "MediaMarkt")
     ]
     assert [m["month"] for m in now["next_months"]] == [
         key(add_months(this_month(), i)) for i in range(6)
     ]
-    assert sum(m["total_minor"] for m in now["next_months"]) == 1_249_900
-    assert now["next_months"][-1]["total_minor"] == 208_315  # the last absorbs the rounding
+    assert sum(m["total_minor"] for m in now["next_months"]) == 1_249_900 - 208_317
+    assert now["next_months"][4]["total_minor"] == 208_315  # the last absorbs the rounding
+    assert now["next_months"][5]["total_minor"] == 0
 
 
 async def test_spending_by_category_and_the_change_against_last_month(

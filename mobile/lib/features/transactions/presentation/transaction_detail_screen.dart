@@ -425,7 +425,7 @@ class _PlanCard extends ConsumerWidget {
     );
   }
 
-  /// "İlk taksit ayı": the month after the purchase or the purchase month itself.
+  /// "İlk taksit ayı": the purchase month or the month after.
   Future<void> _moveFirstMonth(
     BuildContext context,
     WidgetRef ref,

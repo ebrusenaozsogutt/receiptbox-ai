@@ -472,16 +472,30 @@ void main() {
         await tester.pump();
       }
       expect(find.text('6 taksit'), findsOneWidget);
-      // Default: the month after the purchase (nothing extra is sent).
-      expect(find.byKey(const Key('first_due_next')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('first_due_purchase')));
+      // Default: the purchase month, listed first (P-127). The user picks the month after.
+      final inPurchaseMonth = find.byKey(const Key('first_due_purchase'));
+      final next = find.byKey(const Key('first_due_next'));
+      expect(tester.widget<ChoiceChip>(inPurchaseMonth).selected, isTrue);
+      expect(tester.widget<ChoiceChip>(next).selected, isFalse);
+      final first = tester.getTopLeft(inPurchaseMonth);
+      final second = tester.getTopLeft(next);
+      expect(
+        first.dy < second.dy || (first.dy == second.dy && first.dx < second.dx),
+        isTrue,
+      );
+      await tester.ensureVisible(next);
+      await tester.pumpAndSettle();
+      await tester.tap(next);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('review_save')));
       await tester.pumpAndSettle();
 
       final input = app.transactions.confirmed.single.input;
       expect(input.installmentCount, 6);
-      expect(input.firstDueMonth, DateTime(input.date.year, input.date.month));
+      expect(
+        input.firstDueMonth,
+        DateTime(input.date.year, input.date.month + 1),
+      );
     });
   });
 
@@ -507,8 +521,8 @@ void main() {
       expect(input.installmentCount, 4);
       expect(
         input.firstDueMonth,
-        isNull,
-      ); // the server's default: the month after
+        DateTime(input.date.year, input.date.month),
+      ); // the default: the purchase month
     });
 
     testWidgets('editing a saved purchase does not offer "Taksitli"', (

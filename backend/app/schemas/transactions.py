@@ -52,7 +52,7 @@ class ConfirmRequest(BaseModel):
     # P10 "Taksitli": null = not an installment purchase. A client that does not send the field
     # at all (older app) keeps what the reading found (`installment_count` of the observation).
     installment_count: int | None = Field(default=None, ge=2, le=36)
-    # The month of the first installment (day 1). Null: the month after the purchase (spec 8.1).
+    # The month of the first installment (day 1). Null: the purchase month (P-127).
     first_due_month: dt.date | None = None
 
     @field_validator("first_due_month")

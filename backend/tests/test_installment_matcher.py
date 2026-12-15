@@ -77,15 +77,15 @@ def test_kuveyt_3_of_5_carries_the_purchase_date_and_still_fits() -> None:
 
 
 def test_kuveyt_5_of_5_of_july_seen_in_a_november_statement() -> None:
-    """ORNEK DANS 5/5 dated 20.07.2026: the due month of payment 5 is December, the statement
-    is from November."""
+    """ORNEK DANS 5/5 dated 20.07.2026: payment 5 is due in November, the month of the
+    statement."""
     dans = plan("Ornek Dans ve Sanat", date(2026, 7, 20), 97_737 * 5, 5)
     result = match_installment_row(
         row("ORNEK DANS VE SANAT BURSA TR", 97_737, 5, 5, date(2026, 7, 20)), [dans]
     )
     assert result.outcome == InstallmentOutcome.LINK
     assert result.best is not None
-    assert result.best.features.month_offset == -5  # the row date is a purchase date
+    assert result.best.features.month_offset == -4  # the row date is a purchase date
 
 
 def test_garanti_2_of_3_dated_in_the_month_it_was_charged_across_the_year_boundary() -> None:
@@ -99,15 +99,27 @@ def test_garanti_2_of_3_dated_in_the_month_it_was_charged_across_the_year_bounda
     assert result.best.features.month_offset == 0
 
 
-def test_akbank_1_of_3_on_the_purchase_day_is_one_month_before_the_default_due_month() -> None:
-    """Akbank shows `Taksit: 01/03` on 20.11.2026; the default first month is December."""
+def test_akbank_1_of_3_on_the_purchase_day_is_in_the_default_due_month() -> None:
+    """Akbank shows `Taksit: 01/03` on 20.11.2026; the default first month is November (P-127)."""
     slip = plan("ORNEK BURSA GIDA TEM.", date(2026, 11, 20), 195_777, 3)
     result = match_installment_row(
         row("ORNEK BURSA GIDA TEM.", 65_259, 1, 3, date(2026, 11, 20)), [slip]
     )
     assert result.outcome == InstallmentOutcome.LINK
     assert result.best is not None
-    assert result.best.features.month_offset == -1
+    assert result.best.features.month_offset == 0
+
+
+def test_a_bank_that_charges_from_the_next_month_still_links_to_a_default_plan() -> None:
+    """P-073, one month either way: 1/3 charged in December for a November purchase."""
+    slip = plan("ORNEK BURSA GIDA TEM.", date(2026, 11, 20), 195_777, 3)
+    charged = date(2026, 12, 20)
+    result = match_installment_row(
+        row("ORNEK BURSA GIDA TEM.", 65_259, 1, 3, charged, capture=charged), [slip]
+    )
+    assert result.outcome == InstallmentOutcome.LINK
+    assert result.best is not None
+    assert result.best.features.month_offset == 1
 
 
 # ---- the gates ----------------------------------------
@@ -161,9 +173,9 @@ def test_a_payment_that_already_has_a_bank_row_is_not_taken_twice() -> None:
 
 def test_a_row_three_months_off_the_due_month_does_not_match() -> None:
     far = row(
-        "ORNEK KIRTASIYE BURSA TUR", 29_648, 3, 5, date(2027, 3, 10), capture=date(2027, 3, 11)
+        "ORNEK KIRTASIYE BURSA TUR", 29_648, 3, 5, date(2027, 2, 10), capture=date(2027, 2, 11)
     )
-    result = match_installment_row(far, [plan()])  # payment 3 is due in December 2026
+    result = match_installment_row(far, [plan()])  # payment 3 is due in November 2026
     assert result.outcome == InstallmentOutcome.NONE
     assert result.candidates[0].features.month_offset == 3
 
@@ -335,7 +347,7 @@ def test_a_row_equal_to_a_sixth_of_a_purchase_is_suggested() -> None:
     assert len(suggestions) == 1
     found = suggestions[0]
     assert found.count == 6
-    assert found.seq == 3  # June purchase, first payment July, row in September
+    assert found.seq == 4  # June purchase, first payment June, row in September
     assert found.features.months_since_purchase == 3
     assert found.features.as_json()["marker"] is False
 
@@ -357,10 +369,10 @@ def test_another_merchant_is_not_suggested() -> None:
 
 def test_a_purchase_with_a_plan_only_offers_its_own_count_and_a_free_payment() -> None:
     marker_less = row("MEDIAMARKT KONYA", 208_317, None, None, date(2026, 9, 12))
-    taken = plan("MediaMarkt", date(2026, 6, 10), 1_249_900, 6, linked=(3,))
+    taken = plan("MediaMarkt", date(2026, 6, 10), 1_249_900, 6, linked=(4,))
     assert suggest_for_markerless_row(marker_less, [purchase(with_plan=taken)]) == []
-    free = plan("MediaMarkt", date(2026, 6, 10), 1_249_900, 6, linked=(1, 2))
-    assert suggest_for_markerless_row(marker_less, [purchase(with_plan=free)])[0].seq == 3
+    free = plan("MediaMarkt", date(2026, 6, 10), 1_249_900, 6, linked=(1, 2, 3))
+    assert suggest_for_markerless_row(marker_less, [purchase(with_plan=free)])[0].seq == 4
 
 
 def test_the_best_of_two_purchases_comes_first() -> None:

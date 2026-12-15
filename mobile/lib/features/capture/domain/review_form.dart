@@ -99,7 +99,7 @@ class ReviewForm {
     required this.suggestedCategory,
     this.installmentCount,
     this.dateMissing = false,
-    this.firstDueInPurchaseMonth = false,
+    this.firstDueInPurchaseMonth = true,
     this.discountMinor = 0,
     this.vatAddedMinor,
   });
@@ -109,14 +109,15 @@ class ReviewForm {
   final int discountMinor;
   final int? vatAddedMinor;
 
-  /// "İlk taksit ayı": true = the month of the purchase, false = the month after (the default).
+  /// "İlk taksit ayı": true = the month of the purchase (the default, P-127), false = the
+  /// month after.
   final bool firstDueInPurchaseMonth;
 
-  /// What to send: null leaves the server's default (the month after the purchase).
-  DateTime? get firstDueMonth =>
-      installmentCount != null && firstDueInPurchaseMonth
-      ? DateTime(date.year, date.month)
-      : null;
+  /// What to send: always the month selected on the screen, so what the user sees is what is
+  /// saved. Null only without installments.
+  DateTime? get firstDueMonth => installmentCount == null
+      ? null
+      : DateTime(date.year, date.month + (firstDueInPurchaseMonth ? 0 : 1));
 
   /// The receipt's date was not read: [date] is only today's date as a placeholder and the user
   /// must pick the real one before saving (a date is never silently invented).

@@ -36,8 +36,8 @@ async def put_installment_plan(
     service: TransactionServiceDep,
 ) -> TransactionDetail:
     """ "Taksitli": the purchase is paid in `count` installments (2-36). Equal parts, the last one
-    takes the rounding; the first is due the month after the purchase unless `first_due_month` is
-    given; `total_payable_minor` is what the bank charges in all (default: the total). Replaces an
+    takes the rounding; the first is due in the purchase month unless `first_due_month` is given;
+    `total_payable_minor` is what the bank charges in all (default: the total). Replaces an
     existing plan as long as no bank row is attached to it."""
     return await service.put_plan(user.id, transaction_id, body)
 
