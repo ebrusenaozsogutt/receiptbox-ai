@@ -22,6 +22,7 @@ from rbx_eval.runs import Run, load_config
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.ai.provider import ProviderError
+from app.ai.usage import DailyLimitReached
 from app.core.database import create_engine
 from app.matching.merchant_normalizer import MerchantNormalizer
 from app.repositories.merchants import MerchantRepository
@@ -82,20 +83,21 @@ async def run(args: argparse.Namespace) -> None:
                     names = [i["name"] for i in items]
                     key = await asyncio.to_thread(provider.classify_category, merchant, names)
                     return key.value
+                except DailyLimitReached:
+                    raise  # not an answer: the receipt is left for the next day's run
                 except ProviderError:
                     return None
 
-            for r in chosen:
-                gold = e1.verified_gold(r.gold)
+            async def predict(r: e1.Receipt) -> dict[str, e1.Prediction] | None:
+                """All systems for one receipt; None when the day's budget ran out first (then
+                nothing of this receipt is scored)."""
                 predictions: dict[str, e1.Prediction] = {}
                 if "S1" in systems:
                     predictions["S1"] = e1.s1_rules(r.masked_text)
                 if {"S2", "S3", "S4"} & set(systems):
                     raw, meta = await asyncio.to_thread(e1.ask_model, provider, r, today)
                     if meta.error == "DailyLimitReached":
-                        stopped = r.rid
-                        print(f"Daily experiment budget used up at {r.rid}: run again tomorrow.")
-                        break
+                        return None
                     if raw is None:
                         s2 = s3 = e1.Prediction(error=meta.error)
                     else:
@@ -108,10 +110,23 @@ async def run(args: argparse.Namespace) -> None:
                             predictions[name] = p
                 if "S5" in systems and (r.gold or {}).get("s5_allowed") and r.image is not None:
                     predictions["S5"] = await s5(provider, r, category)
-                for name, p in predictions.items():
+                return predictions
+
+            for r in chosen:
+                try:
+                    found = await predict(r)
+                except DailyLimitReached:
+                    found = None
+                if found is None:
+                    stopped = r.rid
+                    print(f"Daily experiment budget used up at {r.rid}: run again tomorrow.")
+                    break
+                gold = e1.verified_gold(r.gold)
+                for name, p in found.items():
                     scores = e1.score_receipt(p, gold)
                     rows.append({"rid": r.rid, "split": r.meta["split"], "system": name,
                                  "scores": scores, "prediction": p})  # fmt: skip
+
     finally:
         await engine.dispose()
 
@@ -139,6 +154,8 @@ async def s5(provider: Any, r: e1.Receipt, category: Any) -> e1.Prediction:
     try:
         raw = await asyncio.to_thread(provider.extract_receipt_image, data, mime)
         p = e1.s2_from_raw(raw)
+    except DailyLimitReached:
+        raise  # not an answer: the receipt is left for the next day's run
     except ProviderError as failure:
         p = e1.Prediction(error=type(failure).__name__)
     p.latency_ms = int((asyncio.get_running_loop().time() - loop_start) * 1000)

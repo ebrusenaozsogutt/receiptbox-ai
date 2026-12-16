@@ -36,6 +36,11 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-16 — E1 day 1 and two fixes in the harness (P-131)
+- Done: E1 on the test part started (S1-S4, within the free daily budget): 23 of 105 receipts so far. Two bugs found and fixed: cached category answers could not be read back (S3 / S4 category was ~0 %), and a request refused by the daily budget was scored as a wrong category.
+- Tests added: 2 provider tests (enum answer read back from the cache, old entries still load). Experiments 48 passed, provider tests 42 passed.
+- Next: run `uv run python e1_extraction.py --systems S1,S2,S3,S4` once a day until the test part is done; then items and shop names on the owner's 30-receipt sample (P-130), then E2.
+
 ### 2026-12-16 — E1 gold for date, total and category from the app's review (P-129)
 - Done: `label_receipts.py --accept-confirmed`; the export also writes the receipt status and the app's shop name (used for the merchant-disjoint split). 158 receipts of the owner's test account exported; 144 confirmed ones have gold date, total and category (105 in the test part, 39 in dev).
 - Tests added: 2 labelling tests (only confirmed receipts, only the three checked fields, hand labels kept).

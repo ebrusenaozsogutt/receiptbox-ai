@@ -4,6 +4,7 @@ Covers the phase file's rules: 1 retry on invalid schema, back-off on 429, 30 s 
 name from settings, and logging that never contains the receipt text.
 """
 
+import json
 import logging
 from datetime import date
 from types import SimpleNamespace
@@ -650,6 +651,42 @@ def test_a_cached_answer_costs_no_request() -> None:
     # Another input is another key.
     provider.extract_receipt(TEXT + "\nEK SATIR", HINTS)
     assert len(client.calls) == 2
+
+
+def test_a_cached_category_answer_is_read_back() -> None:
+    # The SDK fills "parsed" with an enum for an enum schema; P15 E1 found that such a cached
+    # answer could not be loaded again, so every cache hit for a category failed.
+    response = real_response("GROCERY")
+    response.parsed = CategoryKey.GROCERY
+    cache = DictCache()
+    provider, client, _ = make([response], response_cache=cache)
+
+    first = provider.classify_category("ECEM MANDIRA", ["SUT"])
+    second = provider.classify_category("ECEM MANDIRA", ["SUT"])
+
+    assert first == second == CategoryKey.GROCERY
+    assert len(client.calls) == 1
+    assert "parsed" not in next(iter(cache.items.values()))
+
+
+def test_an_old_cache_entry_with_an_enum_in_parsed_still_loads() -> None:
+    cache = DictCache()
+    provider, client, _ = make([], response_cache=cache)
+    stored = real_response("FUEL").model_dump(exclude_none=True)
+    stored["parsed"] = "FUEL"
+    for key in _keys_of(provider, "SHELL", []):
+        cache.items[key] = json.dumps(stored)
+
+    assert provider.classify_category("SHELL", []) == CategoryKey.FUEL
+    assert client.calls == []
+
+
+def _keys_of(provider: GeminiProvider, merchant: str, items: list[str]) -> list[str]:
+    """The cache key a classify_category call uses (read from a first, recorded call)."""
+    recorder = DictCache()
+    probe, _, _ = make([real_response("OTHER")], response_cache=recorder)
+    probe.classify_category(merchant, items)
+    return list(recorder.items)
 
 
 def test_pacing_spaces_real_requests_but_not_cache_hits() -> None:

@@ -50,6 +50,13 @@ from app.models.enums import CategoryKey
 BACKOFF_SECONDS = (1.0, 2.0, 4.0)
 
 
+def _cached_response(cached: str) -> types.GenerateContentResponse:
+    """A stored answer; entries written before the fix may still carry an unreadable "parsed"."""
+    data = json.loads(cached)
+    data.pop("parsed", None)
+    return types.GenerateContentResponse.model_validate(data)
+
+
 def _cache_key(model: str, contents: Any, config: types.GenerateContentConfig) -> str:
     """Everything that decides the answer, without the per-call timeout."""
 
@@ -170,7 +177,7 @@ class GeminiProvider:
         if key is not None and self._cache is not None:
             cached = self._cache.get(key)
             if cached is not None:
-                return types.GenerateContentResponse.model_validate_json(cached)
+                return _cached_response(cached)
         if self._gate is not None:
             self._gate.take(model)
         if self._pace_seconds and self._last_request is not None:
@@ -182,7 +189,9 @@ class GeminiProvider:
             model=model, contents=contents, config=config
         )
         if key is not None and self._cache is not None:
-            self._cache.put(key, response.model_dump_json(exclude_none=True))
+            # Without "parsed": the SDK puts an enum there for enum schemas (the category), which
+            # the response model cannot read back. The answer is read from the text anyway.
+            self._cache.put(key, response.model_dump_json(exclude_none=True, exclude={"parsed"}))
         return response
 
     def _generate(
