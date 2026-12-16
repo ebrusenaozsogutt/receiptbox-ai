@@ -101,6 +101,35 @@ def test_confirm_correct_skip_and_absent(receipt: e1.Receipt) -> None:
     }
 
 
+def test_only_the_shop_name_and_items_can_be_asked(receipt: e1.Receipt) -> None:
+    receipt.gold = labelling.accept_confirmed(receipt) or {
+        "fields": {"date": {"value": "2026-11-14", "verified": True}},
+    }
+    ask, asked = scripted(["MİGROS TİCARET", "", ""])
+
+    gold = labelling.label(receipt, ask, lambda _: None, ("merchant",))
+
+    assert len(asked) == 3 and "İşletme" in asked[0]
+    assert gold["fields"]["merchant"] == {"value": "MİGROS TİCARET", "verified": True}
+    assert gold["fields"]["date"] == {"value": "2026-11-14", "verified": True}
+    assert gold["items"]["verified"] is True
+
+
+def test_items_sample_is_fixed_and_takes_confirmed_test_receipts() -> None:
+    def make(i: int, status: str) -> e1.Receipt:
+        meta = {"status": status, "shop": f"SHOP {i}", "prefill": {}}
+        return e1.Receipt(f"r{i:03}", Path("."), "", meta, None)
+
+    receipts = [make(i, "CONFIRMED" if i % 5 else "REJECTED") for i in range(200)]
+
+    first = labelling.items_sample(receipts, 30, 0.3)
+
+    assert [r.rid for r in first] == [r.rid for r in labelling.items_sample(receipts, 30, 0.3)]
+    assert len(first) == 30
+    assert all(r.meta["status"] == "CONFIRMED" for r in first)
+    assert all(e1.split_of(r.meta["shop"], 0.3) == "test" for r in first)
+
+
 def test_a_value_that_cannot_be_read_is_asked_again(receipt: e1.Receipt) -> None:
     ask, asked = scripted(["", "yarın", "14.11.2026", "", "", "", ""])
     gold = labelling.label(receipt, ask, lambda _: None)

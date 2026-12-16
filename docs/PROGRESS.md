@@ -39,7 +39,7 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 ### 2026-12-16 — E1 gold for date, total and category from the app's review (P-129)
 - Done: `label_receipts.py --accept-confirmed`; the export also writes the receipt status and the app's shop name (used for the merchant-disjoint split). 158 receipts of the owner's test account exported; 144 confirmed ones have gold date, total and category (105 in the test part, 39 in dev).
 - Tests added: 2 labelling tests (only confirmed receipts, only the three checked fields, hand labels kept).
-- Not gold yet: shop names and items (never corrected in the app, see P-129); waiting for the owner's decision.
+- Not gold yet: shop names and items (never corrected in the app, see P-129). The owner checks them on a fixed sample of 30 test receipts with `label_receipts.py --items-sample 30` (P-130).
 - Manual test steps for the owner: none needed; the gold files are in `ai/datasets/receipts_real/` (git-ignored).
 
 ### 2026-12-15 — A misread TCKN next to its label is masked (P-128)

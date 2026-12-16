@@ -11,10 +11,11 @@ name and the items are not taken over: the stored data shows they were never cor
 """
 
 import json
+import random
 from collections.abc import Callable
 from typing import Any
 
-from rbx_eval.e1 import Receipt, to_iso_date, to_minor
+from rbx_eval.e1 import Receipt, split_of, to_iso_date, to_minor
 
 from app.models.enums import CategoryKey
 
@@ -88,7 +89,10 @@ def label(
     receipt: Receipt,
     ask: Callable[[str], str],
     say: Callable[[str], None],
+    fields: tuple[str, ...] = tuple(FIELD_PROMPTS),
 ) -> dict[str, Any]:
+    """Asks the given fields (default: all), then the items and the S5 permission. Fields that
+    are not asked keep what the gold already says."""
     prefill = receipt.meta.get("prefill", {})
     old = receipt.gold or {}
     say(f"\n=== {receipt.rid} ({receipt.meta.get('source', '?')}) ===")
@@ -96,8 +100,13 @@ def label(
         say(f"{number:3} | {line}")
     say(HELP)
 
-    gold: dict[str, Any] = {"fields": {}, "items": {}, "s5_allowed": False}
-    for field, prompt in FIELD_PROMPTS.items():
+    gold: dict[str, Any] = {
+        "fields": {f: e for f, e in old.get("fields", {}).items() if f not in fields},
+        "items": {},
+        "s5_allowed": False,
+    }
+    for field in fields:
+        prompt = FIELD_PROMPTS[field]
         start = old.get("fields", {}).get(field, {}).get("value", prefill.get(field))
         mark = "" if old.get("fields", {}).get(field, {}).get("verified") else " [doğrulanmadı]"
         while True:
@@ -168,6 +177,22 @@ def accept_confirmed(receipt: Receipt) -> dict[str, Any] | None:
         if checked:
             gold["fields"][field]["from"] = "app_review"
     return gold
+
+
+def items_sample(
+    receipts: list[Receipt], n: int, dev_share: float, seed: int = 2026
+) -> list[Receipt]:
+    """A fixed random sample of confirmed receipts in the TEST part, for checking shop names and
+    items by hand (P-130): the same receipts on every run, so the owner can stop and go on."""
+    pool = [
+        r
+        for r in receipts
+        if r.meta.get("status") == "CONFIRMED"
+        and split_of(r.meta.get("shop") or r.meta.get("prefill", {}).get("merchant"), dev_share)
+        == "test"
+    ]
+    pool.sort(key=lambda r: r.rid)
+    return sorted(random.Random(seed).sample(pool, min(n, len(pool))), key=lambda r: r.rid)
 
 
 def save(receipt: Receipt, gold: dict[str, Any]) -> None:

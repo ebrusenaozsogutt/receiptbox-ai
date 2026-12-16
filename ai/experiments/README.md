@@ -34,6 +34,8 @@ upgrade head`), then `cd ai/experiments && uv sync`.
    Shortcut for receipts already checked in the app's review (P-129):
    `uv run python label_receipts.py --accept-confirmed` takes the date, total and category of
    every CONFIRMED receipt as gold; shop name and items stay for the normal run.
+   Shop names and items on a sample (P-130): `uv run python label_receipts.py --items-sample 30`
+   asks only those (and S5) for 30 fixed confirmed receipts of the test part and opens each photo.
 4. `uv run python e1_extraction.py`. S1-S5 on the test split (no shop is in both dev and test).
    With 150+ receipts the free tier needs several days: run the same command each day.
 5. Bank screenshots of the same period imported in the app create the matching decisions.
