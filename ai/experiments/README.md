@@ -31,6 +31,9 @@ upgrade head`), then `cd ai/experiments && uv sync`.
 3. `uv run python label_receipts.py`. For each field: Enter confirms it, a new value corrects it,
    `-` means "not on the receipt", `?` skips it (it will not count), `q` saves and stops. The
    last question asks whether S5 may send this receipt's photo.
+   Shortcut for receipts already checked in the app's review (P-129):
+   `uv run python label_receipts.py --accept-confirmed` takes the date, total and category of
+   every CONFIRMED receipt as gold; shop name and items stay for the normal run.
 4. `uv run python e1_extraction.py`. S1-S5 on the test split (no shop is in both dev and test).
    With 150+ receipts the free tier needs several days: run the same command each day.
 5. Bank screenshots of the same period imported in the app create the matching decisions.

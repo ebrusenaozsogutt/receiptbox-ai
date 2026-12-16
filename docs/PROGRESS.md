@@ -36,6 +36,12 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-16 — E1 gold for date, total and category from the app's review (P-129)
+- Done: `label_receipts.py --accept-confirmed`; the export also writes the receipt status and the app's shop name (used for the merchant-disjoint split). 158 receipts of the owner's test account exported; 144 confirmed ones have gold date, total and category (105 in the test part, 39 in dev).
+- Tests added: 2 labelling tests (only confirmed receipts, only the three checked fields, hand labels kept).
+- Not gold yet: shop names and items (never corrected in the app, see P-129); waiting for the owner's decision.
+- Manual test steps for the owner: none needed; the gold files are in `ai/datasets/receipts_real/` (git-ignored).
+
 ### 2026-12-15 — A misread TCKN next to its label is masked (P-128)
 - Done: `pii_masker.dart` masks the number after a TCKN label also when OCR misread, lost or split a digit. The seller's 10-digit tax number, dates, amounts and barcodes stay.
 - Tests added: 27 masker cases with made-up numbers. E4 rerun: TCKN recall 83,7 % -> 100 %, false positives unchanged (0,8 %); `docs/report_assets/e4_*` updated. No model call was made.

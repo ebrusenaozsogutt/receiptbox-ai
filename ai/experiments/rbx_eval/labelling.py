@@ -4,6 +4,10 @@ tests/test_labelling.py).
 Every field starts pre-filled from what the app saved and is marked "unverified". Only what the
 owner confirms (Enter) or corrects becomes gold ("verified": true); "?" leaves a field
 unverified (it does not count), "-" says the receipt has no such field (verified empty).
+
+accept_confirmed() is the shortcut for receipts the owner already checked in the app's review
+screen (P-129): their saved date, total and category become gold without asking again. The shop
+name and the items are not taken over: the stored data shows they were never corrected there.
 """
 
 import json
@@ -135,6 +139,34 @@ def label(
         "Kişisel bilgi yoksa e (e/H) > "
     )
     gold["s5_allowed"] = s5.strip().lower() in ("e", "evet")
+    return gold
+
+
+# Fields the owner demonstrably checked in the app: 27 missing dates filled in, 6 totals and 8
+# categories corrected on 143 receipts (P-129). Shop names and items: no correction at all.
+APP_CHECKED_FIELDS = ("date", "total_minor", "category")
+
+
+def accept_confirmed(receipt: Receipt) -> dict[str, Any] | None:
+    """Gold from the app's review for a CONFIRMED receipt (None for any other): the checked
+    fields become verified; what was verified before (by hand) is kept as it is."""
+    if receipt.meta.get("status") != "CONFIRMED":
+        return None
+    prefill = receipt.meta.get("prefill", {})
+    old = receipt.gold or {}
+    gold: dict[str, Any] = {
+        "fields": dict(old.get("fields", {})),
+        "items": old.get("items") or {"value": prefill.get("items", []), "verified": False},
+        "s5_allowed": old.get("s5_allowed", False),
+    }
+    for field in FIELD_PROMPTS:
+        if gold["fields"].get(field, {}).get("verified"):
+            continue
+        value = prefill.get(field)
+        checked = field in APP_CHECKED_FIELDS and value is not None
+        gold["fields"][field] = {"value": value, "verified": checked}
+        if checked:
+            gold["fields"][field]["from"] = "app_review"
     return gold
 
 

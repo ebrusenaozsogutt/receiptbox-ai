@@ -57,7 +57,9 @@ async def run(args: argparse.Namespace) -> None:
     for r in receipts:
         gold = e1.verified_gold(r.gold)
         r.meta["split"] = e1.split_of(
-            gold.get("merchant") or r.meta.get("prefill", {}).get("merchant"), config["dev_share"]
+            # The app's shop name first: OCR variants of one shop must land in the same part.
+            r.meta.get("shop") or gold.get("merchant") or r.meta.get("prefill", {}).get("merchant"),
+            config["dev_share"],
         )
     chosen = [r for r in receipts if args.split == "all" or r.meta["split"] == args.split]
     print(f"{len(receipts)} labelled receipts, {len(chosen)} in split '{args.split}'")

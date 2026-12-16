@@ -25,7 +25,7 @@ from app.ai.usage import asyncpg_dsn
 MIME_SUFFIX = {"image/jpeg": ".jpg", "image/png": ".png", "application/pdf": ".pdf"}
 
 _RECEIPTS = """
-SELECT o.id, o.source, o.masked_text, o.merchant_raw, o.obs_date, o.amount_minor,
+SELECT o.id, o.source, o.status, o.masked_text, o.merchant_raw, o.obs_date, o.amount_minor,
        o.extraction_json -> 'qr' AS qr, o.transaction_id,
        t.merchant_display, t.purchase_date, t.total_minor, c.key AS category
   FROM observations o
@@ -83,6 +83,8 @@ async def export(email: str, target: Path, images: bool) -> int:
             qr = row["qr"]
             meta = {
                 "source": row["source"],
+                "status": row["status"],  # CONFIRMED: the owner checked it in the app's review
+                "shop": row["merchant_display"],  # the app's shop name, for the split
                 "qr": json.loads(qr) if isinstance(qr, str) else qr,
                 "prefill": prefill,
                 "image": image,

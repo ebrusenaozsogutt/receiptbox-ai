@@ -33,6 +33,39 @@ def receipt() -> Iterator[e1.Receipt]:
     shutil.rmtree(root)
 
 
+def test_accept_confirmed_takes_the_checked_fields_only(receipt: e1.Receipt) -> None:
+    assert labelling.accept_confirmed(receipt) is None  # no status: not confirmed in the app
+
+    receipt.meta["status"] = "REJECTED"
+    assert labelling.accept_confirmed(receipt) is None
+
+    receipt.meta["status"] = "CONFIRMED"
+    gold = labelling.accept_confirmed(receipt)
+
+    assert gold is not None
+    assert e1.verified_gold(gold) == {"date": "2026-11-14", "total_minor": 27030,
+                                      "category": "GROCERY"}  # fmt: skip
+    assert gold["fields"]["merchant"]["verified"] is False
+    assert gold["items"]["verified"] is False
+    assert gold["s5_allowed"] is False
+
+
+def test_accept_confirmed_keeps_hand_labels_and_skips_empty_values(receipt: e1.Receipt) -> None:
+    receipt.meta["status"] = "CONFIRMED"
+    receipt.meta["prefill"]["date"] = None
+    receipt.gold = {
+        "fields": {"total_minor": {"value": 27000, "verified": True}},
+        "items": {"value": [], "verified": True},
+        "s5_allowed": True,
+    }
+
+    gold = labelling.accept_confirmed(receipt)
+
+    assert gold is not None
+    assert e1.verified_gold(gold) == {"total_minor": 27000, "category": "GROCERY", "items": []}
+    assert gold["s5_allowed"] is True
+
+
 def scripted(answers: list[str]):  # noqa: ANN201
     queue = list(answers)
     asked: list[str] = []

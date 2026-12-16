@@ -17,8 +17,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--dataset", default="receipts_real")
     parser.add_argument("--all", action="store_true", help="also receipts already fully labelled")
+    parser.add_argument(
+        "--accept-confirmed",
+        action="store_true",
+        help="take date, total and category of receipts confirmed in the app as gold (P-129)",
+    )
     args = parser.parse_args()
     receipts = e1.load_dataset(args.dataset)
+    if args.accept_confirmed:
+        accepted = 0
+        for receipt in receipts:
+            gold = labelling.accept_confirmed(receipt)
+            if gold is not None:
+                labelling.save(receipt, gold)
+                accepted += 1
+        print(f"{accepted} onaylı fişin tarih, tutar ve kategorisi doğru cevap olarak kaydedildi.")
+        return
     todo = [r for r in receipts if args.all or labelling.needs_work(r)]
     print(f"{len(receipts)} fiş, {len(todo)} tanesi etiketlenecek.")
     for index, receipt in enumerate(todo, start=1):
