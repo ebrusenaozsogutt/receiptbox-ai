@@ -9,6 +9,7 @@ look unused. Prints counts only.
 
 import argparse
 import asyncio
+import sys
 import time
 from pathlib import Path
 
@@ -70,4 +71,4 @@ async def main(apply: bool) -> str:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Find files no document points to.")
     parser.add_argument("--apply", action="store_true", help="delete them")
-    print(asyncio.run(main(parser.parse_args().apply)))
+    sys.stdout.write(asyncio.run(main(parser.parse_args().apply)) + "\n")
