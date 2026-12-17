@@ -16,7 +16,7 @@
 8. **Approved findings of the P15 evaluation** (DECISIONS D-022 – D-024); measure each again with the same P15 experiment afterwards:
    - **D-022 (R-001) Masker and OCR noise:** in digit runs treat a letter O as 0 and ignore one stray space inside a digit group before the TCKN / card / IBAN / phone checks (`mobile/lib/core/privacy/pii_masker.dart` + its tests). Re-run E4 (`e4_privacy.py`): the OCR-noise recall must rise without new false positives.
    - **D-023 (R-002) Barcodes:** do not mask a 13-digit number that is a valid EAN-13 barcode (prefix 869 = Turkey) as a card. Re-run E4: the EAN-13 false-positive rate (13 % in P15) must drop, card recall must stay 100 %.
-   - **D-024 (R-003) "geçen ay" year:** make the assistant resolve relative periods to the right year (repeat the resolved year in the tool descriptions, or a backend check that a period the user called "geçen ay" is not a year earlier). Re-run E3 with a new prompt version (`assistant.v2`, new cache): the two wrong "geçen ay" answers of P15 must be right.
+   - **D-024 (R-003) "geçen ay" year:** make the assistant resolve relative periods to the right year (repeat the resolved year in the tool descriptions, or a backend check that a period the user called "geçen ay" is not a year earlier). Re-run E3 with a new prompt version (`assistant.v2`, new cache): the two wrong "geçen ay" answers of P15 must be right. (Coded 2026-12-17 together with D-025, the paid-installment note; E3 rerun after E1.)
 
 ## Out of scope
 

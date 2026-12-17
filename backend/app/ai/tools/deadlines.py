@@ -23,6 +23,7 @@ from app.ai.tools.base import (
 )
 from app.models.enums import InstallmentPaymentStatus
 from app.repositories.reminders import ReminderRepository
+from app.schemas.installments import ScheduleOut
 from app.services.installment_schedule import first_of_month
 from app.services.transaction_service import TransactionService
 
@@ -180,6 +181,22 @@ class InstallmentScheduleArgs(ToolArgs):
     _months = field_validator("month_from", "month_to", mode="before")(_month)
 
 
+def _paid_note(schedule: ScheduleOut, today: date) -> str | None:
+    """The listed payments from this month on that are already paid (R-004): they are in the
+    months' totals but not in what is left, so the months alone do not add up to it."""
+    paid = [
+        f"{item.merchant_display} {item.seq}/{item.count} "
+        f"({month_tr(m.month)}, {tl(item.amount_minor)})"
+        for m in schedule.months
+        if m.month >= first_of_month(today)
+        for item in m.items
+        if item.status != InstallmentPaymentStatus.EXPECTED
+    ]
+    if not paid:
+        return None
+    return f"Ödenen taksitler kalan toplama dahil değil: {', '.join(paid)}."
+
+
 async def _installment_schedule(ctx: ToolContext, args: InstallmentScheduleArgs) -> Output:
     month_from, month_to = clamp_months(ctx.today, args.month_from, args.month_to)
     schedule = await TransactionService(ctx.session, ctx.storage, ctx.settings).schedule(
@@ -214,6 +231,7 @@ async def _installment_schedule(ctx: ToolContext, args: InstallmentScheduleArgs)
             "remaining_total_from_this_month = every payment still expected from the current "
             "month on, over all plans, whatever months were asked for."
         ),
+        "paid_note": _paid_note(schedule, ctx.today),
     }
 
 
@@ -228,6 +246,8 @@ def _schedule_summary(args: InstallmentScheduleArgs, output: Output) -> str:
     lines = [f"Bu aydan itibaren kalan taksitlerin toplamı {remaining}."]
     for m in (output.get("months") or [])[:6]:
         lines.append(f"- {m['label']}: {m['total']}")
+    if output.get("paid_note"):
+        lines.append(output["paid_note"])
     return "\n".join(lines)
 
 
@@ -235,7 +255,8 @@ GET_INSTALLMENT_SCHEDULE = Tool(
     name="get_installment_schedule",
     description=(
         "Installment payments by due month (amount, k/n, paid or expected) and the total still "
-        "to pay from the current month on over all installment purchases."
+        "to pay from the current month on over all installment purchases. paid_note names listed "
+        "payments that are already paid and so not in that total."
     ),
     args_model=InstallmentScheduleArgs,
     run=_installment_schedule,

@@ -148,6 +148,8 @@ def e3_assets() -> list[str]:
         ("Halüsinasyon: modelin İLK cevabında araçta olmayan sayı", summary["first_answer_hallucination_rate"]),
         ("Son cevapta araçta olmayan sayı", summary["final_answer_unsupported_rate"]),
     ]  # fmt: skip
+    if "last_month_period_correct" in summary:  # measured since assistant.v2 (D-024)
+        metrics.insert(1, ("'Geçen ay' için doğru yıl ve ay", summary["last_month_period_correct"]))
     lines = [
         "**Tablo E3-1. Asistan değerlendirmesi.** Model: "
         f"{summary['config']['model']} (ücretsiz plan), tohumlanmış değerlendirme veritabanı, "

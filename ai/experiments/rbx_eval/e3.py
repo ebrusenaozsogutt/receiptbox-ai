@@ -16,6 +16,7 @@ from typing import Any
 
 from app.ai.answer_check import canonical, numbers_in
 from app.ai.tools.base import MONTHS_TR
+from app.ai.tools.periods import asks_last_month, last_month_bounds
 from app.core.text import normalize_alias_key
 
 DEFAULT_TOOLS: dict[str, list[str]] = {
@@ -54,6 +55,21 @@ def date_mentioned(day: date, answer: str) -> bool:
     text = norm(answer)
     spoken = norm(f"{day.day} {MONTHS_TR[day.month - 1]}")
     return spoken in text or day.strftime("%d.%m.%Y") in answer or day.isoformat() in answer
+
+
+_PERIODS = (("date_from", "date_to"), ("a_from", "a_to"), ("b_from", "b_to"))
+
+
+def last_month_ok(question: str, today: date, calls_args: list[dict[str, Any]]) -> bool | None:
+    """Did the calls whose data the answer uses ask for the right "geçen ay"? None: the question
+    is not about last month. (An amount can be right by chance: the same subscriptions are paid
+    every October, so `correct` alone missed two of the four wrong years of assistant.v1.)"""
+    if not asks_last_month(question):
+        return None
+    wanted = tuple(day.isoformat() for day in last_month_bounds(today))
+    return any(
+        (args.get(start), args.get(end)) == wanted for args in calls_args for start, end in _PERIODS
+    )
 
 
 def score(

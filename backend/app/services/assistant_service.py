@@ -41,6 +41,7 @@ from app.ai.prompts import ASSISTANT, load_prompt
 from app.ai.provider import AIProvider, ProviderError
 from app.ai.tools import TOOLS, Action, ToolArgumentError, ToolContext
 from app.ai.tools.base import CATEGORY_LABELS, day_tr
+from app.ai.tools.periods import PERIOD_TOOLS, check_last_month, periods_note
 from app.ai.usage import DailyLimitReached
 from app.core.config import Settings
 from app.core.errors import AiDailyLimitError, AppError, AssistantUnavailableError
@@ -123,8 +124,16 @@ def system_prompt(today: date) -> str:
     return prompt
 
 
-def tool_specs() -> list[ToolSpec]:
-    return [ToolSpec(t.name, t.description, t.parameters_schema()) for t in TOOLS.values()]
+def tool_specs(today: date) -> list[ToolSpec]:
+    note = periods_note(today)
+    return [
+        ToolSpec(
+            t.name,
+            t.description + (note if t.name in PERIOD_TOOLS else ""),
+            t.parameters_schema(),
+        )
+        for t in TOOLS.values()
+    ]
 
 
 def _json_safe(value: Any) -> Any:
@@ -176,6 +185,7 @@ class TurnExecutor:
         else:
             try:
                 record.parsed = tool.args_model.model_validate(record.args)
+                check_last_month(self.question, self.ctx.today, record.parsed)
                 record.output = await tool.run(self.ctx, record.parsed)
             except ValidationError as error:
                 record.error = _argument_errors(error)
@@ -262,7 +272,7 @@ class AssistantService:
 
         try:
             result: AssistantResult = await anyio.to_thread.run_sync(
-                self._provider.run_assistant, messages, tool_specs(), executor
+                self._provider.run_assistant, messages, tool_specs(today), executor
             )
             answer, outcome = self._final_answer(result, executor)
         except ProviderError as error:

@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import app.services.transaction_service as transaction_service
 from app.ai.answer_check import allowed_numbers
+from app.ai.prompts import ASSISTANT
 from app.ai.usage import DailyLimitReached, asyncpg_dsn
 from app.core.database import create_engine
 from app.core.errors import AiDailyLimitError, AssistantUnavailableError
@@ -109,26 +110,25 @@ async def run() -> int:
             started = time.monotonic()
             outcome = "FAILED"
             answer = ""
-            calls: list[dict] = []
+            records: list[Any] = []
             async with sessions() as session:
                 service = AssistantService(session, base, storage, recording, today=lambda: today)
                 try:
                     turn = await service.chat(e3_world.USER_ID, q["question"], [])
                     answer, outcome = turn.answer, turn.outcome.value
-                    calls = [c.as_dict() for c in turn.tool_calls]
+                    records = turn.tool_calls
                 except AiDailyLimitError:
                     stopped = q["id"]
                 except AssistantUnavailableError:
-                    calls = [
-                        c.as_dict()
-                        for c in (recording.executor.calls if recording.executor else [])
-                    ]
+                    records = recording.executor.calls if recording.executor else []
             if isinstance(recording.error, DailyLimitReached):
                 stopped = q["id"]
             if stopped:
                 print(f"Daily cap reached at {stopped}: run again tomorrow (answers are cached).")
                 break
             elapsed = time.monotonic() - started
+            calls = [c.as_dict() for c in records]
+            used = [c.args for c in records if c.error is None]
             live = cache.misses - misses_before
             if live and cache.hits == hits_before:
                 latencies[q["id"]] = round(elapsed * 1000)
@@ -157,6 +157,8 @@ async def run() -> int:
                     "gold": json.dumps(golds[q["id"]], ensure_ascii=False, default=str),
                     "tools_called": " ".join(c["name"] for c in calls),
                     "tool_args": json.dumps([c["args"] for c in calls], ensure_ascii=False),
+                    "refused_calls": len(records) - len(used),
+                    "last_month_ok": e3.last_month_ok(q["question"], today, used),
                     "answer": answer,
                     "outcome": outcome,
                     "corrections": result.corrections if result else 0,
@@ -180,6 +182,7 @@ async def run() -> int:
     run_folder.write_csv("questions.csv", rows)
     summary = summarize(rows, len(questions), stopped)
     summary["config"] = config
+    summary["prompt_version"] = ASSISTANT
     summary["requests_today_for_model"] = await asyncio.to_thread(gate.used, config["model"])
     run_folder.write_json("summary.json", summary)
     print(json.dumps({k: v for k, v in summary.items() if k != "by_group"}, indent=1, default=str))
@@ -196,6 +199,7 @@ def summarize(rows: list[dict[str, Any]], planned: int, stopped: str | None) -> 
     numeric = [r for r in data_rows if r["numbers_ok"] is not None]
     no_data = [r for r in rows if r["kind"] == "no_data"]
     out_of_scope = [r for r in rows if r["kind"] == "out_of_scope"]
+    last_month = [r["last_month_ok"] for r in rows if r["last_month_ok"] is not None]
     live = [r["latency_ms"] for r in rows if r["latency_ms"] is not None]
     groups = sorted({r["group"] for r in rows})
     return {
@@ -214,6 +218,8 @@ def summarize(rows: list[dict[str, Any]], planned: int, stopped: str | None) -> 
         "final_answer_unsupported_rate": est(
             [bool(r["final_unsupported_numbers"]) for r in answered]
         ),
+        "last_month_period_correct": est(last_month),
+        "refused_calls": sum(r["refused_calls"] for r in rows),
         "outcomes": {
             o: sum(1 for r in rows if r["outcome"] == o)
             for o in sorted({r["outcome"] for r in rows})

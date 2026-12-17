@@ -22,7 +22,7 @@ Update after every phase. Newest entry on top of the log.
 | P13 | Reminders & local notifications | ✅ Done | 2026-11-26 |
 | P14 | AI assistant | ✅ Done | 2026-11-26 |
 | P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 running (55/105) | |
-| P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security, error handling, demo data and script, release build done; architecture document and README done; open: the phone, D-024 | |
+| P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security, error handling, demo data and script, release build done; architecture document and README done; D-024 and D-025 coded; open: the phone, E3 rerun | |
 
 Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 
@@ -35,6 +35,11 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Manual test steps for the owner:
 - Known gaps / follow-ups:
 -->
+
+### 2026-12-17 — P16 assistant: the year of "geçen ay" (D-024), paid installments (D-025)
+- Done: `assistant.v2` (P-138). "Geçen ay" with the wrong year is refused by the backend and asked again; the answer to "Kalan taksitlerim?" gets a note naming the payments that are already paid.
+- Checks: tests first (red, then green). The check, run over the calls the model really sent for the 88 E3 questions, refuses exactly the 4 wrong years (A02, A08, B02, H04). E3 script tried end to end with a fake model. Backend 1744 tests, experiments 50 tests, ruff clean.
+- Not measured yet with the real model: the E3 rerun (about 180 requests, so about 3 days) starts after E1. The E3 data has no paid installment in the current month, so the paid note is tested by unit tests only; look at it in the demo rehearsal.
 
 ### 2026-12-17 — P16 architecture document and final README
 - Done: `docs/ARCHITECTURE.md` (5 diagrams, written from the code: reading, matching, assistant, data model, privacy, differences from the spec). README shortened to what it is, how to install, run and release; the missing first-run step (`alembic upgrade head`) is in section 3.1. The step-by-step tries of P02 - P14 moved to `docs/MANUAL_TESTS.md` with the same section numbers, outdated lines corrected.

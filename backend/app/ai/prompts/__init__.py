@@ -8,7 +8,7 @@ RECEIPT_EXTRACT = "receipt_extract.v5"
 CATEGORY_CLASSIFY = "category_classify.v1"
 BANK_ROWS = "bank_rows.v2"  # v2: future-dated installment rows, leading dd/mm (P-124)
 COMPARISON_COMMENTARY = "comparison_commentary.v2"
-ASSISTANT = "assistant.v1"
+ASSISTANT = "assistant.v2"  # v2: the year of "geçen ay" (D-024), paid installments (R-004)
 
 
 def load_prompt(version: str) -> str:

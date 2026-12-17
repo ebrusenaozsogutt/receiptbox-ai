@@ -354,7 +354,7 @@ async def test_scenario(api_app: FastAPI, api_client: AsyncClient, scenario: Sce
     question, answer, outcome, tool_calls, prompt_version, model, latency = stored[0]
     assert (question, answer, outcome) == (scenario.question, body["answer"], scenario.outcome)
     assert [c["name"] for c in tool_calls] == scenario.tools
-    assert (prompt_version, model) == ("assistant.v1", "fake-assistant")
+    assert (prompt_version, model) == ("assistant.v2", "fake-assistant")
     assert latency >= 0
 
 

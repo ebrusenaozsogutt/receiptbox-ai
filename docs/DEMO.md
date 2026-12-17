@@ -71,7 +71,7 @@ Sonra uygulamayı kapatıp aç. **Kontrol:** Ana Sayfa'da bu ayın harcaması **
 | 4.45 | **Ana Sayfa** | Bu ay **31.081,55 TL**; Teknoloji bütçesi de %93 ile uyarıda | "Sadece yeni harcamalar eklendi: Migros bir kez, taksit hiç." |
 | 5.15 | **Asistan**: "Bu ay teknolojiye ne kadar harcadım?" | **23.298,00 TL** | "Rakamı yapay zekâ hesaplamıyor. Hangi sorguya bakacağını seçiyor, toplamı veritabanı veriyor." |
 | 5.45 | "Garantisi yakında bitecek ne var?" | AirPods Pro, 20 gün | "Cevaptaki düğme doğrudan ürüne götürüyor." |
-| 6.15 | "Kalan taksitlerim?" | Kalan **33.998,60 TL** | "Hepsiburada'nın bu ayki taksiti az önce banka ekranında görüldü, bu yüzden kalan tutarda yok." |
+| 6.15 | "Kalan taksitlerim?" | Kalan **33.998,60 TL** | "Hepsiburada'nın bu ayki taksiti az önce banka ekranında görüldü, bu yüzden kalan tutarda yok." (Asistan ayları da listelerse cevabın sonunda "Ödenen taksitler kalan toplama dahil değil" notu çıkmalı.) |
 | 6.45 | Kapanış | | "Fiş, banka satırı, taksit ve garanti tek bir alışveriş kaydında birleşiyor." |
 
 Cevapların cümleleri her seferinde biraz değişebilir, rakamlar değişmez.

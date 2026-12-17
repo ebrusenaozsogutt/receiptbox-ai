@@ -8,6 +8,9 @@ from rbx_eval import EXPERIMENTS_DIR, e3
 import yaml
 
 from app.ai.answer_check import allowed_numbers
+from app.ai.tools import ToolArgumentError
+from app.ai.tools.periods import check_last_month
+from app.ai.tools.spending import AggregateSpendingArgs
 
 BENCH = yaml.safe_load((EXPERIMENTS_DIR / "assistant_benchmark.yaml").read_text("utf-8"))
 KNOWN_KINDS = set(e3.DEFAULT_TOOLS) | {"no_data"}
@@ -117,3 +120,40 @@ def test_out_of_scope_wants_no_tool_and_no_number() -> None:
     assert good["tool_ok"] and good["correct"]
     assert not bad["correct"]
     assert not score(question, gold, "Bilmiyorum.", ["query_transactions"])["tool_ok"]
+
+
+def test_the_year_of_last_month() -> None:
+    today = date(2026, 11, 26)
+    question = "Geçen ay aboneliklere ne kadar ödedim?"
+    right = {"date_from": "2026-10-01", "date_to": "2026-10-31"}
+    wrong = {"date_from": "2025-10-01", "date_to": "2025-10-31"}
+
+    assert e3.last_month_ok(question, today, [right]) is True
+    assert e3.last_month_ok(question, today, [wrong]) is False
+    assert e3.last_month_ok(question, today, []) is False
+    assert e3.last_month_ok("Bu ay ne kadar harcadım?", today, [wrong]) is None
+    compared = {"a_from": "2026-11-01", "a_to": "2026-11-30"}
+    compared |= {"b_from": "2026-10-01", "b_to": "2026-10-31"}
+    assert e3.last_month_ok("Bu ay geçen aya göre arttı mı?", today, [compared]) is True
+
+
+def test_the_wrong_years_of_assistant_v1_would_now_be_refused() -> None:
+    """Arguments the real model sent in the v1 run: the app's check refuses the wrong years only.
+    (Over all 88 recorded questions it refused exactly these four; results/ is not in git.)"""
+    sent = {
+        "A02": {"date_from": "2025-10-01", "date_to": "2025-10-31", "category": "FUEL"},
+        "A08": {"date_from": "2025-10-01", "date_to": "2025-10-31", "category": "SUBSCRIPTION"},
+        "A13": {"date_from": "2026-10-01", "date_to": "2026-10-31"},
+        "B02": {"date_from": "2025-10-01", "date_to": "2025-10-31", "merchant": "A101"},
+        "B10": {"date_from": "2026-10-01", "date_to": "2026-10-31", "merchant": "BİM"},
+        "C01": {"date_from": "2025-01-01", "date_to": "2025-12-31", "category": "TECHNOLOGY"},
+        "H04": {"date_from": "2025-10-01", "date_to": "2025-10-31", "category": "OTHER"},
+    }
+    questions = {q["id"]: q["question"] for q in BENCH["questions"]}
+    refused = []
+    for question_id, args in sent.items():
+        try:
+            check_last_month(questions[question_id], BENCH["today"], AggregateSpendingArgs(**args))
+        except ToolArgumentError:
+            refused.append(question_id)
+    assert refused == ["A02", "A08", "B02", "H04"]

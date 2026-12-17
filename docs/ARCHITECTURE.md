@@ -123,6 +123,7 @@ sequenceDiagram
 - **Tools** (`backend/app/ai/tools/`): `query_transactions`, `aggregate_spending`, `compare_periods`, `search_products`, `get_product_details`, `get_upcoming_deadlines`, `get_installment_schedule`, `find_documents`. They call the same services as the app's screens, so both show the same numbers.
 - **`user_id` is never a tool argument.** The server takes it from the token; unknown arguments are refused.
 - **Number check** (`ai/answer_check.py`): a number that is not in the tool results, the question or today's date is sent back once for correction. If it is still there, a template answer is built from the last tool result.
+- **"Geçen ay"** (`ai/tools/periods.py`): a call for the same month of another year is refused with the right dates, and the model calls again.
 - **Buttons** are made from the tool results, not by the model.
 - Text from receipts returns to the model labelled as data, and the prompt tells it never to follow instructions found there. Even if it did, the tools can only read this user's records.
 
