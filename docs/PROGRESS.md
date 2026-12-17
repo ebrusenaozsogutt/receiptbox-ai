@@ -37,7 +37,7 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 -->
 
 ### 2026-12-17 — P16 architecture document and final README
-- Done: `docs/ARCHITECTURE.md` (6 diagrams, written from the code: reading, matching, assistant, data model, privacy, differences from the spec). README shortened to what it is, how to install, run and release; the missing first-run step (`alembic upgrade head`) is in section 3.1. The step-by-step tries of P02 - P14 moved to `docs/MANUAL_TESTS.md` with the same section numbers, outdated lines corrected.
+- Done: `docs/ARCHITECTURE.md` (5 diagrams, written from the code: reading, matching, assistant, data model, privacy, differences from the spec). README shortened to what it is, how to install, run and release; the missing first-run step (`alembic upgrade head`) is in section 3.1. The step-by-step tries of P02 - P14 moved to `docs/MANUAL_TESTS.md` with the same section numbers, outdated lines corrected.
 - Checked by a script against the code: tables, relations, tools, routes, thresholds, file paths and links. No code changed.
 - Known gaps: the steps in `MANUAL_TESTS.md` were not all walked through again; a clean install on another PC was not tried.
 
