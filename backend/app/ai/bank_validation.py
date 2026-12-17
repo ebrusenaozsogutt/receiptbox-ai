@@ -175,7 +175,7 @@ def validate_bank_rows(
             text = text[leading.end() :]
         merchant = strip_marker(text, parse_installment_marker(text)).strip(" -:,/")
         if marker is not None and day_month is None:
-            day_month = _day_month_before(merchant, folded_text)
+            day_month = _day_month_before(merchant, folded_text, (marker.seq, marker.count))
         if day_month is not None:
             merchant = _without_trailing_city(merchant)
         resolved = resolve_date(
@@ -304,19 +304,27 @@ def _without_trailing_city(merchant: str) -> str:
     return " ".join(words)
 
 
-def _day_month_before(merchant: str, folded_text: str) -> tuple[int, int] | None:
+def _day_month_before(
+    merchant: str, folded_text: str, marker: tuple[int | None, int | None]
+) -> tuple[int, int] | None:
     """The model left the "19/11" out of the merchant: is it printed in front of the merchant's
-    first word on the screen? Only an exact "dd/mm <WORD>" counts, and only when the screen has
-    one such day/month for that word (two purchases of one shop are not told apart here)."""
+    first word on the screen? Only an exact "dd/mm <WORD>" on ONE line counts, and only when the
+    screen has one such day/month for that word (two purchases of one shop are not told apart
+    here). An installment marker looks the same ("Taksit 1/12", and the next shop on the next
+    line): the row's own marker and a number after "Taksit" are never a date (P-136)."""
     first = re.findall(r"[A-Z0-9]{3,}", fold(merchant))
     if not first:
         return None
     found = {
-        (int(m[1]), int(m[2]))
+        (int(m[2]), int(m[3]))
         for m in re.finditer(
-            rf"(?<![\d/.])(\d{{1,2}})\s*/\s*(\d{{1,2}})\s+{re.escape(first[0])}", folded_text
+            rf"(TAKS\w*[^\S\n]*:?[^\S\n]*)?(?<![\d/.])(\d{{1,2}})[^\S\n]*/[^\S\n]*(\d{{1,2}})"
+            rf"[^\S\n]+{re.escape(first[0])}",
+            folded_text,
         )
+        if m[1] is None
     }
+    found.discard(marker)
     return found.pop() if len(found) == 1 else None
 
 

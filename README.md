@@ -339,7 +339,7 @@ No new migration. Rebuild the backend (`docker compose -f infra/docker-compose.y
 
 **The rules.** Spending = your purchases in the month you bought them, minus refunds (a refund is taken off the month of the purchase it refunds). An installment purchase counts once, with its full total, in its purchase month. Installment payments are never spending: they are only in **Bu ay ödenecekler**.
 
-**A ready-made demo month (optional, development only).** Register a throw-away account whose e-mail ends with `@example.com` (in the app or in Swagger), then from `backend/`: `uv run python -m scripts.seed_demo --email <that e-mail>`. It refuses any other address and any account that already has purchases. Log in with that account: the home screen shows the numbers of the Figma frame.
+**A ready-made demo month (optional, development only).** Register a throw-away account whose e-mail ends with `@example.com` (in the app or in Swagger), then from `backend/`: `uv run python -m scripts.seed_demo --email <that e-mail>`. It fills the last three months. It refuses any other address, and an account that already has purchases unless you add `--reset` (which deletes everything in that account first). The jury demo is described in [`docs/DEMO.md`](docs/DEMO.md).
 
 **On the emulator or a phone**
 1. **Ana Sayfa**, from top to bottom: the month (tap it to pick another month), the dark card with this month's spending and the change against the month before, **Kategoriler** (tap **Tümü** for all), **Dikkat gerektirenler** (budgets at 80 % or more), **Bu ay ödenecekler** (the installments due this month and six bars for the coming months).
@@ -355,7 +355,7 @@ New migration **0006** (the "do not ask again" answers and an index on refunds).
 
 **The rules.** A purchase from 1.000 TL in Teknoloji, Ev & Yaşam or Giyim is offered as a product. Dates are suggestions with a visible source, never silent facts: the warranty is the purchase date + 2 years with the label "Yasal asgari süre (2 yıl)" and stays **ONAYLANMADI** until you accept or change it; the return window is purchase + 14 days only when bought **Online** ("Mesafeli satışta cayma hakkı"); for **Mağazada** there is no default and the app asks for the store's return period. A refund (full or part) lowers the spending of the month of the **original** purchase by the refunded amount only. A refund of the whole remaining amount, or "İade Edildi" on a product, marks the product **İade edildi**, closes its return window and deletes its pending reminders.
 
-**Demo data (optional, development only).** `uv run python -m scripts.seed_demo --email <a throw-away @example.com account>` now also adds three products: a TV whose return ends in **2 days**, AirPods whose warranty ends in **20 days**, and a laptop bought in installments.
+**Demo data (optional, development only).** `uv run python -m scripts.seed_demo --email <a throw-away @example.com account>` also adds three products: a TV whose return ends in **2 days**, AirPods whose warranty ends in **20 days**, and a laptop bought in installments.
 
 **On the emulator or a phone**
 1. Share or scan a receipt of a technology item from 1.000 TL (or **+ → Manuel Harcama**, Giyim, 1.200 TL). After **Kaydet**: "Bunu ürün olarak takip edelim mi?" → **Evet** opens the product: GARANTİ with ONAYLANMADI and the 2-year label; İADE 14 days for Online, "Mağazanın iade süresini gir" for Mağazada. **Hayır, bir daha sorma** never asks for that purchase again.

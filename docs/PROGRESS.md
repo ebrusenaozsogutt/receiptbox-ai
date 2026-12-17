@@ -22,7 +22,7 @@ Update after every phase. Newest entry on top of the log.
 | P13 | Reminders & local notifications | ✅ Done | 2026-11-26 |
 | P14 | AI assistant | ✅ Done | 2026-11-26 |
 | P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 running (55/105) | |
-| P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security and error handling done | |
+| P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security, error handling, demo data and script done | |
 
 Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 
@@ -35,6 +35,13 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Manual test steps for the owner:
 - Known gaps / follow-ups:
 -->
+
+### 2026-12-17 — P16 demo data and demo script (P-136)
+- Done: `scripts/seed_demo.py` (24 purchases over three months, 3 products, 2 budgets, `--reset`), `scripts/demo_images.py` (bank screen, Migros and MediaMarkt receipts, all made up), `docs/DEMO.md` (Turkish, about 7 minutes, with a fallback path).
+- Fixed: an installment marker at the end of one bank row was read as the purchase date of the next row (P-136). Also the red CI of `5bbc001` (`print` in the maintenance command).
+- Tests added: `test_seed_demo.py` rewritten (18: the same home screen on the 1st, 21st, 30th and 31st, the live part of the demo, the by-hand fallback, reset, refused accounts), 4 in `test_bank_validation.py`; `mobile/integration_test/demo_images_test.dart` (3, emulator only). Backend **1722**, all passed.
+- Checked: the live part against the local server with the real AI on a throw-away account, deleted afterwards (10 AI calls): 3 new purchases, 3/6 joined its plan, the receipt merged, the product was offered, three correct assistant answers. Real ML Kit OCR on the emulator read all three pictures completely.
+- Known gaps / follow-ups: not yet rehearsed on a phone (the owner, twice, with a timer); a printed receipt through the camera is not tried; the phone connects over USB until the release build; R-004 proposed.
 
 ### 2026-12-17 — P16 robustness: messages, retry, manual entry, leftover files (P-135)
 - Done: Turkish messages for 6 codes that had none; "Tekrar oku" on the receipt review; "Elle ekle" on a bank screen that could not be read; "Tekrar dene" in the document viewer (its message was dark text on black); the clean-up command for leftover files (closes the P02 gap).

@@ -366,3 +366,20 @@ class TestUpcomingInstallmentRows:
         result = self.read("ORNEK SUT ÜRÜNLERİ", "19 Ara 2026", "2 / 4", screen)
         (row,) = result.rows
         assert row.original_purchase_date is None
+
+    @pytest.mark.parametrize(
+        "screen",
+        [
+            # the marker of the row above, then the next shop on the next line
+            "ORNEK PC 2.749,90 TL\n5 Ara 2026 Taksit 1/12\nORNEK SUT 25.500,00 TL\nTaksit 2/6",
+            "ORNEK PC 2.749,90 TL 1/12\nORNEK SUT 25.500,00 TL\n10 Ara 2026 2/6",
+            # the row's own marker in front of its name
+            "10 Ara 2026 2/6 ORNEK SUT 25.500,00 TL",
+            "10 Ara 2026 Taksit 1/12 ORNEK SUT 25.500,00 TL",
+        ],
+    )
+    def test_an_installment_marker_is_not_a_purchase_date(self, screen: str) -> None:
+        """P-136, found with the demo data: "1/12" was read as the 1st of December."""
+        (row,) = self.read("ORNEK SUT", "10 Ara 2026", "2/6", screen).rows
+        assert (row.installment_seq, row.installment_count) == (2, 6)
+        assert row.original_purchase_date is None
