@@ -115,6 +115,8 @@ copy .env.example .env
 
 ## 3. Run it
 
+**Shortcut:** after the first setup, double-click `start_dev.bat` in the project folder. It starts Docker, the backend, an emulator and the app. The steps one by one:
+
 ### 3.1 Database + backend (Docker)
 
 ```powershell
