@@ -23,6 +23,27 @@ String tckn(String first9) {
   return '${all.join()}$eleventh';
 }
 
+/// Made-up Turkish barcodes (869...) with a right check digit that also pass the Luhn check.
+List<String> ean13PassingLuhn() {
+  final found = <String>[];
+  for (var i = 0; found.length < 3; i++) {
+    final body = '869${(123456000 + i * 37).toString().padLeft(9, '0')}';
+    var sum = 0;
+    for (var k = 0; k < 12; k++) {
+      sum += (body.codeUnitAt(k) - 0x30) * (k.isOdd ? 3 : 1);
+    }
+    final code = '$body${(10 - sum % 10) % 10}';
+    var luhn = 0;
+    for (var k = 0; k < 13; k++) {
+      var digit = code.codeUnitAt(12 - k) - 0x30;
+      if (k.isOdd) digit = digit * 2 > 9 ? digit * 2 - 9 : digit * 2;
+      luhn += digit;
+    }
+    if (luhn % 10 == 0) found.add(code);
+  }
+  return found;
+}
+
 void main() {
   group('IBAN', () {
     const iban = 'TR33 0006 1005 1978 6457 8413 26';
@@ -258,6 +279,82 @@ void main() {
       ]) {
         expect(m(text), text, reason: text);
       }
+    });
+  });
+
+  // D-022: one OCR error inside a number (a 0 read as O, a stray space) must not leak it.
+  group('OCR noise in digit runs', () {
+    final cases = <String, (String, PiiType)>{
+      'TR33 OOO6 1005 1978 6457 8413 26': ('[IBAN]', PiiType.iban),
+      'TR33 0006 1005 19 78 6457 8413 26': ('[IBAN]', PiiType.iban),
+      'TR33OOO61005197864578413 26': ('[IBAN]', PiiType.iban),
+      '4O12 8888 8888 1881': ('[CARD]', PiiType.card),
+      '4012 88 88 8888 1881': ('[CARD]', PiiType.card),
+      '4o12-8888-8888-1881': ('[CARD]', PiiType.card),
+      'TR33  0006 1005 1978 6457 8413 26': ('[IBAN]', PiiType.iban),
+      'TR3 30006100519786457841326': ('[IBAN]', PiiType.iban),
+      '4012-8888- 8888-1881': ('[CARD]', PiiType.card),
+      '4012  8888 8888 1881': ('[CARD]', PiiType.card),
+      'O532 123 45 67': ('[PHONE]', PiiType.phone),
+      '0532 1 23 45 67': ('[PHONE]', PiiType.phone),
+      '05 321234567': ('[PHONE]', PiiType.phone),
+      '+9O 532 123 45 67': ('[PHONE]', PiiType.phone),
+      '+90 532 12 3 45 67': ('[PHONE]', PiiType.phone),
+      '0 (532) 123 4 5 67': ('[PHONE]', PiiType.phone),
+      '1OOOOOOO146': ('[TCKN]', PiiType.tckn),
+      '10000 000146': ('[TCKN]', PiiType.tckn),
+    };
+    for (final entry in cases.entries) {
+      test(entry.key, () {
+        expect(m('X: ${entry.key} Y'), 'X: ${entry.value.$1} Y');
+        expect(c(entry.key), {entry.value.$2: 1});
+      });
+    }
+
+    test('a card before another column is still masked', () {
+      expect(m('4012 8888 8888 1881  12'), '[CARD]  12');
+    });
+
+    for (final line in [
+      '4012  8888  8888  1881', // three stray spaces: columns, not one number
+      '05.11.2026 123 45',
+      '05.11.2026 14:30 0042',
+      '0 532 TL',
+      'TOPLAM 5 321,23 45,67',
+      'VKN: 533 0012345',
+      'VKN: 533OO12345',
+      'REF: 1234567 8901', // fails the TCKN checksum
+      'ISLEM NO: 4O12 8888 8888 1882', // fails Luhn
+      'COCO COLA 2 X 45,00',
+      'OOOOOOOOOOOOOOOO',
+      'OOOOOOOOOOO',
+    ]) {
+      test('left alone: $line', () => expect(m(line), line));
+    }
+  });
+
+  // D-023: these barcodes pass the Luhn check by chance, as one in ten does.
+  group('barcodes are not cards', () {
+    test('the sample barcodes are valid EAN-13 and pass Luhn', () {
+      expect(ean13PassingLuhn(), hasLength(3));
+    });
+
+    test('a Turkish EAN-13 stays, alone and before a quantity', () {
+      for (final code in ean13PassingLuhn()) {
+        expect(m(code), code);
+        expect(m('$code SUT 1L *54,90'), '$code SUT 1L *54,90');
+        for (var n = 0; n < 10; n++) {
+          expect(m('$code $n AD'), '$code $n AD');
+        }
+      }
+    });
+
+    test('13 digits that are not a Turkish barcode are still a card', () {
+      expect(m('4222222222222'), '[CARD]'); // public 13-digit Visa test number
+    });
+
+    test('a 16-digit card that starts with 869 is still a card', () {
+      expect(m('8690 0000 0000 0008'), '[CARD]');
     });
   });
 

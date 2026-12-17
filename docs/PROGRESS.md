@@ -22,7 +22,7 @@ Update after every phase. Newest entry on top of the log.
 | P13 | Reminders & local notifications | ✅ Done | 2026-11-26 |
 | P14 | AI assistant | ✅ Done | 2026-11-26 |
 | P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 running (55/105) | |
-| P16 | Hardening, security tests, demo | ⬜ | |
+| P16 | Hardening, security tests, demo | 🟨 Started: masker (D-022, D-023) done | |
 
 Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 
@@ -35,6 +35,12 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Manual test steps for the owner:
 - Known gaps / follow-ups:
 -->
+
+### 2026-12-17 — P16 started: masker tolerates one OCR error, barcodes stay (P-133)
+- Done: the owner allowed P16 to start while E1 waits for the daily request limit. D-022 and D-023 in `pii_masker.dart`; E4 measured again, numbers in P-133, `docs/report_assets/e4_*` updated. No model call.
+- Tests added: 34 masker cases (made-up or public test numbers).
+- Manual test steps for the owner: rebuild the app; a receipt whose phone number was read with a letter O shows [PHONE].
+- Known gaps: 6 stored texts still hold such numbers (uploaded with older builds); cleaning them waits for the owner's yes, backup first. D-024 ("geçen ay") and its E3 rerun are next, after E1 (shared daily limit).
 
 ### 2026-12-17 — E2 on synthetic pairs; E1 day 2 (P-132)
 - Done: E2 run on 900 synthetic pairs; table and precision-recall figure in `docs/report_assets/e2_*`, marked as synthetic. Thresholds 95 / 70 kept, reason in P-132. E1: 55 of 105 test receipts done (day 2).

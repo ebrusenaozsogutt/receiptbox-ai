@@ -10,6 +10,10 @@
 ///    a misread one: a wrong, lost or letter-like digit)                    -> [TCKN]
 /// 7. Turkish phone numbers (+90 / 0090 / 0xxx / 5xx)                       -> [PHONE]
 ///
+/// Rules 4-7 also accept one OCR error inside the number (D-022): a letter O is read as 0 and one
+/// stray space inside a digit group is ignored; the check digits must still be right. A Turkish
+/// product barcode (EAN-13, 869...) is never taken for a card number (D-023).
+///
 /// The masker is deliberately biased towards masking: a wrongly masked number costs a little
 /// readability, a missed one leaks personal data. Receipt totals, dates and times are left
 /// alone (they never match the patterns above).
@@ -136,7 +140,13 @@ class PiiMasker {
 
       // 3-7. Inline patterns, most specific first.
       current = _replace(current, _email, PiiType.email, count);
-      current = _replace(current, _iban, PiiType.iban, count);
+      current = _replace(
+        current,
+        _iban,
+        PiiType.iban,
+        count,
+        accept: _hasEnoughDigits,
+      );
       current = _replace(current, _phoneInternational, PiiType.phone, count);
       current = _replace(
         current,
@@ -150,7 +160,29 @@ class PiiMasker {
         _cardNumber,
         PiiType.card,
         count,
-        accept: _isLuhnCard,
+        accept: (match, before) =>
+            !_startsWithBarcode(match) &&
+            _hasEnoughDigits(match, before) &&
+            _isLuhnCard(_zeroForO(match), before),
+      );
+      // A stray space next to a separator: "4012-8888- 8888-1881" (D-022).
+      current = _replace(
+        current,
+        _noisyIban,
+        PiiType.iban,
+        count,
+        accept: (match, before) =>
+            _hasOneDoubleGap(match) && _hasEnoughDigits(match, before),
+      );
+      current = _replace(
+        current,
+        _noisyCard,
+        PiiType.card,
+        count,
+        accept: (match, before) =>
+            _hasOneDoubleGap(match) &&
+            _hasEnoughDigits(match, before) &&
+            _isLuhnCard(_zeroForO(match), before),
       );
       if (bank) {
         // "9792 ******", "5170*******3717": the first digits of the card are still visible.
@@ -162,6 +194,26 @@ class PiiMasker {
         PiiType.tckn,
         count,
         accept: _isValidTckn,
+      );
+
+      // A TCKN or a phone number with one OCR error (D-022). Before the exact phone rule, which
+      // would match only the part after the misread digit and leave the rest.
+      current = _replace(
+        current,
+        _noisyTckn,
+        PiiType.tckn,
+        count,
+        accept: (match, before) =>
+            ' '.allMatches(match).length <= 1 &&
+            _isValidTckn(_zeroForO(match).replaceAll(' ', ''), before),
+      );
+      current = _replace(
+        current,
+        _noisyPhone,
+        PiiType.phone,
+        count,
+        accept: (match, before) =>
+            _isPhoneWithOneError(match) && _notATaxNumber(match, before),
       );
       current = _replace(
         current,
@@ -392,7 +444,7 @@ class PiiMasker {
   // TR + 2 check digits + 22 digits, with spaces; OCR may drop or add a digit, and apps print
   // partly hidden ones ("TR12 3456 **** **** **** 1234").
   static final _iban = RegExp(
-    r'(?<![A-Za-z0-9])TR[ \u00a0]?\d{2}(?:[ \u00a0]?[\d*xX•]){16,22}(?![\d*])',
+    r'(?<![A-Za-z0-9])TR[ \u00a0]?[\dO] ?[\dO](?:[ \u00a0]?[\dO*xX•]){16,22}(?![\dO*])',
     caseSensitive: false, // OCR sometimes returns "tr33" or "Tr33"
   );
 
@@ -403,7 +455,7 @@ class PiiMasker {
 
   // 13-19 digits, optionally separated by single spaces or dashes.
   static final _cardNumber = RegExp(
-    r'(?<![A-Za-z0-9])\d(?:[ -]?\d){12,18}(?![A-Za-z0-9])',
+    r'(?<![A-Za-z0-9])[\dOo](?:[ -]?[\dOo]){12,18}(?![A-Za-z0-9])',
   );
 
   static final _tckn = RegExp(r'(?<!\d)[1-9]\d{10}(?!\d)');
@@ -435,6 +487,22 @@ class PiiMasker {
         r'\d{2}' +
         _sep +
         r'\d{2}(?!\d)',
+  );
+
+  static final _noisyIban = RegExp(
+    r'(?<![A-Za-z0-9])TR {0,2}[\dO]{2}(?: {0,2}[\dO*xX•]){16,22}(?![\dO*])',
+    caseSensitive: false,
+  );
+  static final _noisyCard = RegExp(
+    r'(?<![A-Za-z0-9])[\dOo](?:[ -]{0,2}[\dOo]){12,18}(?![A-Za-z0-9])',
+  );
+
+  // Candidates for a TCKN or a phone number with one OCR error; the accept rules decide.
+  static final _noisyTckn = RegExp(
+    r'(?<![A-Za-z0-9])[\dOo](?: ?[\dOo]){10}(?![A-Za-z0-9])',
+  );
+  static final _noisyPhone = RegExp(
+    r'(?<![A-Za-z0-9+])[+(]?[\dOo](?:[ \u00a0.\-()]{0,2}[\dOo]){9,13}(?![A-Za-z0-9])',
   );
 
   // ---- bank slips: the card holder's name ----------------------------------------------------
@@ -479,6 +547,43 @@ class PiiMasker {
 
   static bool _hasHiddenDigits(String match, String before) =>
       RegExp(r'[*xX•]').hasMatch(match);
+
+  static bool _hasOneDoubleGap(String match) =>
+      RegExp(r'[ \-]{2}').allMatches(match).length == 1;
+
+  static String _zeroForO(String text) =>
+      text.replaceAll('O', '0').replaceAll('o', '0');
+
+  /// A candidate made mostly of the letters O or x is a word, not a number.
+  static bool _hasEnoughDigits(String match, String before) =>
+      RegExp(r'[\d*•]').allMatches(match).length >= 8;
+
+  /// "8690123456789", also with more text after it: a valid EAN-13 with Turkey's prefix.
+  static bool _startsWithBarcode(String match) {
+    final code = RegExp(r'^869\d{10}(?!\d)').stringMatch(match);
+    if (code == null) return false;
+    var sum = 0;
+    for (var i = 0; i < 13; i++) {
+      sum += (code.codeUnitAt(i) - 0x30) * (i.isOdd ? 3 : 1);
+    }
+    return sum % 10 == 0;
+  }
+
+  /// A phone number once every O is a 0 and at most one space is taken out.
+  static bool _isPhoneWithOneError(String match) {
+    final text = _zeroForO(match);
+    bool isPhone(String candidate) => [
+      _phoneInternational,
+      _phoneLocal,
+    ].any((pattern) => pattern.stringMatch(candidate) == candidate);
+    if (isPhone(text)) return true;
+    for (var i = 0; i < text.length; i++) {
+      if (text[i] == ' ' && isPhone(text.replaceRange(i, i + 1, ''))) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   static bool _isLuhnCard(String match, String before) {
     final digits = match.replaceAll(RegExp(r'\D'), '');
