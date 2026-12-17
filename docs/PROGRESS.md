@@ -22,7 +22,7 @@ Update after every phase. Newest entry on top of the log.
 | P13 | Reminders & local notifications | ✅ Done | 2026-11-26 |
 | P14 | AI assistant | ✅ Done | 2026-11-26 |
 | P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 running (55/105) | |
-| P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security, error handling, demo data and script, release build done; open: the phone, D-024, architecture document | |
+| P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security, error handling, demo data and script, release build done; architecture document and README done; open: the phone, D-024 | |
 
 Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 
@@ -35,6 +35,11 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Manual test steps for the owner:
 - Known gaps / follow-ups:
 -->
+
+### 2026-12-17 — P16 architecture document and final README
+- Done: `docs/ARCHITECTURE.md` (6 diagrams, written from the code: reading, matching, assistant, data model, privacy, differences from the spec). README shortened to what it is, how to install, run and release; the missing first-run step (`alembic upgrade head`) is in section 3.1. The step-by-step tries of P02 - P14 moved to `docs/MANUAL_TESTS.md` with the same section numbers, outdated lines corrected.
+- Checked by a script against the code: tables, relations, tools, routes, thresholds, file paths and links. No code changed.
+- Known gaps: the steps in `MANUAL_TESTS.md` were not all walked through again; a clean install on another PC was not tried.
 
 ### 2026-12-17 — P16 release build 1.0.0 (P-137)
 - Done: name "ReceiptBox", launcher and notification icon from the approved design, signed release build with `infra/build_release.ps1`, README 3.5, an optional demo over the PC's own hotspot (`docs/DEMO.md`, section 5), microphone permission removed.
