@@ -21,6 +21,7 @@ ALLOWED_EXTRA_FIELDS = (
     "status",
     "duration_ms",
     "error_type",
+    "error_at",  # file and line of our code where an unexpected error was raised
     # AI provider calls (spec 14): never the content, only these.
     "provider",
     "model",
@@ -50,6 +51,17 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(payload, ensure_ascii=False)
 
 
+class DropTraceback(logging.Filter):
+    """uvicorn prints the traceback of every unexpected error after our handler answered. Its
+    message can hold the values of the failed SQL statement (an e-mail, a receipt text), so only
+    the line itself stays; `unhandled_error` has the type and the place."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.exc_info = None
+        record.exc_text = None
+        return True
+
+
 def configure_logging(level: str = "INFO") -> None:
     """Idempotent: safe to call once per created app (tests create many)."""
     logger = logging.getLogger(LOGGER_NAME)
@@ -63,6 +75,10 @@ def configure_logging(level: str = "INFO") -> None:
     # uvicorn's access log prints the full URL including the query string (which will later
     # carry document access tokens). We log requests ourselves, without the query string.
     logging.getLogger("uvicorn.access").disabled = True
+
+    server_logger = logging.getLogger("uvicorn.error")
+    if not any(isinstance(f, DropTraceback) for f in server_logger.filters):
+        server_logger.addFilter(DropTraceback())
 
 
 def install_access_log(app: FastAPI) -> None:

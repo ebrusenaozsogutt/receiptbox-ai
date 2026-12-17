@@ -13,7 +13,8 @@ from sqlalchemy.ext.asyncio import (
 
 def create_engine(database_url: str) -> AsyncEngine:
     # pool_pre_ping drops dead connections (e.g. after the database container restarts).
-    return create_async_engine(database_url, pool_pre_ping=True)
+    # hide_parameters keeps the values of a failed statement out of its error message.
+    return create_async_engine(database_url, pool_pre_ping=True, hide_parameters=True)
 
 
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

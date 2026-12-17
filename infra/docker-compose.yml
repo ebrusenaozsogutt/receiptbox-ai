@@ -3,6 +3,8 @@ name: receiptbox
 services:
   db:
     image: postgres:16
+    # terse: error lines without DETAIL, which can quote the values of a row (an e-mail).
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_USER: receiptbox
       POSTGRES_PASSWORD: receiptbox # development only; the port below is bound to localhost

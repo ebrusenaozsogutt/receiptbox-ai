@@ -5,7 +5,9 @@ Messages never echo request input, because input may contain personal data.
 """
 
 import logging
+import traceback
 from http import HTTPStatus
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -278,6 +280,16 @@ def _http_status_code_name(status_code: int) -> str:
         return "HTTP_ERROR"
 
 
+def _raised_at(exc: Exception) -> str | None:
+    """File name and line of the last frame outside the installed libraries, nothing else."""
+    places = [
+        f"{Path(frame.filename).name}:{frame.lineno}"
+        for frame in traceback.extract_tb(exc.__traceback__)
+        if "site-packages" not in frame.filename and "asyncio" not in frame.filename
+    ]
+    return places[-1] if places else None
+
+
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
@@ -305,6 +317,10 @@ def register_error_handlers(app: FastAPI) -> None:
         # SQL parameters or request data, which must never reach the logs.
         logger.error(
             "unhandled_error",
-            extra={"path": request.url.path, "error_type": type(exc).__name__},
+            extra={
+                "path": request.url.path,
+                "error_type": type(exc).__name__,
+                "error_at": _raised_at(exc),
+            },
         )
         return error_response(500, "INTERNAL_ERROR", "An unexpected error occurred.")

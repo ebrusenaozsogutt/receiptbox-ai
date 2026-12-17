@@ -24,8 +24,8 @@ Play Store publishing, cloud deployment (documented as future work), any new fea
 
 ## Acceptance criteria
 
-- [ ] Isolation suite covers 100% of user-data routes and passes.
-- [ ] Log audit finds no sensitive content.
+- [x] Isolation suite covers 100% of user-data routes and passes.
+- [x] Log audit finds no sensitive content.
 - [ ] Demo script runs end-to-end twice in a row on a real phone with fresh seed.
 - [ ] Release APK installs and runs against the demo backend.
 - [ ] D-022 – D-024 implemented and re-measured with E4 / E3 (numbers in PROGRESS).
