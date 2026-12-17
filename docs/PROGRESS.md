@@ -22,7 +22,7 @@ Update after every phase. Newest entry on top of the log.
 | P13 | Reminders & local notifications | ✅ Done | 2026-11-26 |
 | P14 | AI assistant | ✅ Done | 2026-11-26 |
 | P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 running (55/105) | |
-| P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023) and security pass done | |
+| P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security and error handling done | |
 
 Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 
@@ -36,13 +36,19 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-17 — P16 robustness: messages, retry, manual entry, leftover files (P-135)
+- Done: Turkish messages for 6 codes that had none; "Tekrar oku" on the receipt review; "Elle ekle" on a bank screen that could not be read; "Tekrar dene" in the document viewer (its message was dark text on black); the clean-up command for leftover files (closes the P02 gap).
+- Tests: 870 Flutter tests pass (16 new); 2 new backend tests.
+- Manual test steps for the owner (new app build needed): turn on flight mode, add a receipt from the gallery: the form opens with "Sunucuya ulaşılamadı" and "Tekrar oku"; turn flight mode off and tap it. Do the same with a bank screenshot: "Tekrar dene" and "Elle ekle".
+- Known gaps: if the answer to a manual "Kaydet" is lost on the way, saving again makes a second purchase (the user sees both in the list).
+
 ### 2026-12-17 — P16 security pass: isolation, log audit, limits (P-134)
 - Done: `backend/tests/security/` (97 tests): all 57 routes as another user and without a token, ids in paths, bodies and queries, lists and sums, writes; log audit with a real uvicorn crash; the 20-per-minute limit on every `/extract/*` route. Sign-in edge cases, file type / size and login limits were already covered.
 - Fixed: values of a failed SQL statement could reach the server log (P-134).
 - Checked: the log of a full test run (1700 tests, 5041 lines) has no e-mail, token, amount, query string or fixture text.
 - Cleaned with the owner's yes: the 6 stored texts of P-133 (backup `receiptbox-20261217-p133.dump`; amounts, dates and statuses unchanged).
 - Manual test steps for the owner: none needed; `uv run pytest -q tests/security` shows it.
-- Known gaps: if deleting the files of a deleted account fails, they stay on disk (from P02, next in P16).
+- Known gaps: none new.
 
 ### 2026-12-17 — P16 started: masker tolerates one OCR error, barcodes stay (P-133)
 - Done: the owner allowed P16 to start while E1 waits for the daily request limit. D-022 and D-023 in `pii_masker.dart`; E4 measured again, numbers in P-133, `docs/report_assets/e4_*` updated. No model call.

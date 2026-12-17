@@ -501,6 +501,10 @@ void main() {
 
     for (final entry in {
       'EXTRACTION_FAILED': 'Fiş şu an okunamadı',
+      'AI_DAILY_LIMIT': 'kullanım hakkı doldu',
+      'RATE_LIMITED': 'Kısa sürede çok fazla fiş okundu',
+      'NETWORK_UNREACHABLE': 'Sunucuya ulaşılamadı',
+      'NETWORK_TIMEOUT': 'Sunucuya ulaşılamadı',
       'EXTRACTION_REJECTED': 'Fiş güvenilir okunamadı',
       'QR_INVALID': 'QR kodu okunamadı',
     }.entries) {
@@ -535,6 +539,55 @@ void main() {
         final input = app.transactions.created.single;
         expect(input.merchant, 'Kırtasiye');
         expect(input.totalMinor, 4550);
+      });
+    }
+
+    testWidgets('without a connection the receipt can be read again', (
+      tester,
+    ) async {
+      final app = await _openReview(
+        tester,
+        extractionError: fakeApiError('NETWORK_UNREACHABLE'),
+      );
+      expect(find.byKey(const Key('review_retry')), findsOneWidget);
+
+      app.extraction.error = null;
+      await tester.tap(find.byKey(const Key('review_retry')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('review_retry')), findsNothing);
+      expect(find.textContaining('ulaşılamadı'), findsNothing);
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+      expect(app.transactions.confirmed, hasLength(1));
+      expect(app.transactions.created, isEmpty);
+    });
+
+    testWidgets('reading again is not offered once something was typed', (
+      tester,
+    ) async {
+      await _openReview(
+        tester,
+        extractionError: fakeApiError('NETWORK_UNREACHABLE'),
+      );
+
+      await tester.enterText(find.byKey(const Key('field_merchant')), 'Manav');
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('review_retry')), findsNothing);
+    });
+
+    for (final code in [
+      'EXTRACTION_REJECTED',
+      'QR_INVALID',
+      'AI_DAILY_LIMIT',
+    ]) {
+      testWidgets('$code: reading again would not help, so it is not offered', (
+        tester,
+      ) async {
+        await _openReview(tester, extractionError: fakeApiError(code));
+
+        expect(find.byKey(const Key('review_retry')), findsNothing);
       });
     }
 

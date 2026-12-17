@@ -76,6 +76,18 @@ String messageForCode(String code, {int? retryAfterSeconds}) {
       return 'Bu harcama iki kaydın birleşimi değil, ayrılacak bir şey yok.';
     case 'TEXT_TOO_LARGE':
       return 'Metin çok uzun (en fazla 20 KB).';
+    case 'FILE_TOO_LARGE':
+      return 'Dosya çok büyük (en fazla 10 MB).';
+    case 'UNSUPPORTED_FILE_TYPE':
+      return 'Bu dosya türü desteklenmiyor. JPEG, PNG veya PDF seç.';
+    case 'OBSERVATION_NOT_PENDING':
+      return 'Bu kayıt daha önce kaydedilmiş ya da silinmiş.';
+    case 'PLAN_HAS_BANK_ROWS':
+      return 'Bu taksit planına banka hareketleri bağlı, bu yüzden değiştirilemiyor.';
+    case 'REFUND_TOO_LARGE':
+      return 'İade, harcamanın kalan tutarından büyük olamaz.';
+    case 'NOT_A_REFUND_ROW':
+      return 'Bu kayıt bankadan gelen bir iade değil.';
     case 'NOT_FOUND':
       return 'İstenen kayıt bulunamadı.';
     case 'INTERNAL_ERROR':

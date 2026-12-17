@@ -371,6 +371,9 @@ class FakeDocumentsApi implements DocumentsApi {
   int failUploads = 0;
   final Map<String, Uint8List> files = {};
 
+  /// Set to make opening a document fail.
+  Object? contentError;
+
   @override
   Future<DocumentInfo> upload(
     File file, {
@@ -401,6 +404,9 @@ class FakeDocumentsApi implements DocumentsApi {
       'http://fake.test/documents/$documentId/content?token=t';
 
   @override
-  Future<Uint8List> content(String documentId) async =>
-      files[documentId] ?? tinyPng;
+  Future<Uint8List> content(String documentId) async {
+    final error = contentError;
+    if (error != null) throw error;
+    return files[documentId] ?? tinyPng;
+  }
 }

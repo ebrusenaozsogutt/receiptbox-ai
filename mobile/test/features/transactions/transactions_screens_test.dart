@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:receiptbox/core/networking/api_error.dart';
 import 'package:receiptbox/features/transactions/domain/purchase_models.dart';
 import 'package:receiptbox/features/transactions/domain/spending_category.dart';
 
 import '../../support/fakes.dart';
+import '../../support/purchase_fakes.dart';
 
 Future<TestApp> _openList(
   WidgetTester tester, {
@@ -201,6 +203,33 @@ void main() {
       await tester.tap(find.byKey(const Key('document_doc-1')));
       await tester.pumpAndSettle();
       expect(find.text('Belge'), findsOneWidget);
+      expect(find.byType(InteractiveViewer), findsWidgets);
+    });
+
+    testWidgets('a document that cannot be loaded can be tried again', (
+      tester,
+    ) async {
+      final app = await openDetail(tester, (app) {
+        app.documents.contentError = fakeApiError('NETWORK_UNREACHABLE');
+        return app.transactions.add(
+          documents: const [
+            DocumentInfo(
+              id: 'doc-1',
+              type: 'RECEIPT_IMAGE',
+              mimeType: 'image/jpeg',
+            ),
+          ],
+        );
+      });
+      await tester.tap(find.byKey(const Key('document_doc-1')));
+      await tester.pumpAndSettle();
+      expect(find.text(messageForCode('NETWORK_UNREACHABLE')), findsOneWidget);
+
+      app.documents.contentError = null;
+      await tester.tap(find.text('Tekrar dene'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(messageForCode('NETWORK_UNREACHABLE')), findsNothing);
       expect(find.byType(InteractiveViewer), findsWidgets);
     });
 

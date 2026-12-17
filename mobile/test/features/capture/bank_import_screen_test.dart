@@ -8,6 +8,7 @@ import 'package:receiptbox/features/capture/domain/bank_models.dart';
 import 'package:receiptbox/features/capture/domain/capture_payload.dart';
 import 'package:receiptbox/features/installments/domain/installment_models.dart';
 import 'package:receiptbox/features/transactions/domain/spending_category.dart';
+import 'package:receiptbox/features/transactions/presentation/manual_transaction_screen.dart';
 
 import '../../support/fakes.dart';
 import '../../support/layout_stress.dart';
@@ -572,6 +573,27 @@ void main() {
       expect(find.text('3 harcama okundu · 3 seçili'), findsOneWidget);
       expect(app.extraction.bankCalls, hasLength(2));
     });
+
+    for (final entry in {
+      'EXTRACTION_FAILED': 'Ekran görüntüsü şu an okunamadı',
+      'EXTRACTION_REJECTED': 'Ekran görüntüsü güvenilir okunamadı',
+      'AI_DAILY_LIMIT': 'kullanım hakkı doldu',
+      'NETWORK_UNREACHABLE': 'Sunucuya ulaşılamıyor',
+      'NETWORK_TIMEOUT': 'zamanında yanıt vermedi',
+    }.entries) {
+      testWidgets('${entry.key}: a clear message and manual entry', (
+        tester,
+      ) async {
+        await _openBank(tester, error: fakeApiError(entry.key));
+
+        expect(find.textContaining(entry.value), findsOneWidget);
+        expect(find.textContaining('Fiş'), findsNothing);
+
+        await tester.tap(find.text('Elle ekle'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ManualTransactionScreen), findsOneWidget);
+      });
+    }
 
     testWidgets('the reading state can be cancelled', (tester) async {
       final gate = Completer<void>();

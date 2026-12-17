@@ -164,6 +164,22 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         ),
         const SizedBox(height: AppSpacing.m),
         ReviewBanner(pending: form.pendingChecks, notice: review.notice),
+        // Always one child of the list: the button goes away with the first typed letter, and the
+        // text field below must keep its place (and with it the focus).
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (review.offersRetry) ...[
+              const SizedBox(height: AppSpacing.s),
+              OutlinedButton.icon(
+                key: const Key('review_retry'),
+                onPressed: () => unawaited(controller.retry()),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Tekrar oku'),
+              ),
+            ],
+          ],
+        ),
         if (review.possibleDuplicate) ...[
           const SizedBox(height: AppSpacing.s),
           const MessageBanner(

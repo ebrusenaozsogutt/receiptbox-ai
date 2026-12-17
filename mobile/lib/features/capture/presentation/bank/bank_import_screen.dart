@@ -172,6 +172,8 @@ class _BankImportScreenState extends ConsumerState<BankImportScreen> {
           unawaited(ref.read(bankImportControllerProvider.notifier).retry());
         }
       },
+      secondaryLabel: 'Elle ekle',
+      onSecondary: () => context.pushReplacement('/transactions/new'),
     );
   }
 

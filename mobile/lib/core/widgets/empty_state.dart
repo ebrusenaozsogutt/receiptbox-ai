@@ -4,7 +4,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_dimens.dart';
 import '../theme/app_text_styles.dart';
 
-/// A friendly "nothing here yet" message, optionally with one action button.
+/// A friendly "nothing here yet" message, optionally with an action button and a second, quieter
+/// one below it.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -13,6 +14,8 @@ class EmptyState extends StatelessWidget {
     this.message,
     this.actionLabel,
     this.onAction,
+    this.secondaryLabel,
+    this.onSecondary,
   });
 
   final IconData icon;
@@ -20,6 +23,8 @@ class EmptyState extends StatelessWidget {
   final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +59,13 @@ class EmptyState extends StatelessWidget {
               if (actionLabel != null && onAction != null) ...[
                 const SizedBox(height: AppSpacing.xxl),
                 FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+              ],
+              if (secondaryLabel != null && onSecondary != null) ...[
+                const SizedBox(height: AppSpacing.s),
+                TextButton(
+                  onPressed: onSecondary,
+                  child: Text(secondaryLabel!),
+                ),
               ],
             ],
           ),

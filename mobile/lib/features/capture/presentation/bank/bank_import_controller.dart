@@ -147,9 +147,21 @@ class BankImportController extends _$BankImportController {
     } on AiConsentOffException catch (error) {
       _fail('AI_CONSENT_OFF', error.message);
     } on ApiError catch (error) {
-      _fail(error.code, error.message);
+      _fail(error.code, _messageFor(error));
     }
   }
+
+  /// The shared messages of these codes speak of a receipt.
+  static String _messageFor(ApiError error) => switch (error.code) {
+    'EXTRACTION_FAILED' =>
+      'Ekran görüntüsü şu an okunamadı. Tekrar dene ya da harcamayı elle ekle.',
+    'EXTRACTION_REJECTED' =>
+      'Ekran görüntüsü güvenilir okunamadı. Harcamayı elle ekleyebilirsin.',
+    'AI_DAILY_LIMIT' =>
+      'Bugünkü ücretsiz yapay zekâ kullanım hakkı doldu. Yarın tekrar '
+          'deneyebilirsin; harcamayı şimdi elle ekleyebilirsin.',
+    _ => error.message,
+  };
 
   void _fail(String code, String message) {
     if (!ref.mounted) return;

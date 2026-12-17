@@ -800,15 +800,12 @@ class DocumentViewerScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final preview = ref.watch(
-      documentPreviewProvider(
-        DocumentInfo(
-          id: documentId,
-          type: '',
-          mimeType: isPdf ? 'application/pdf' : 'image/jpeg',
-        ),
-      ),
+    final document = DocumentInfo(
+      id: documentId,
+      type: '',
+      mimeType: isPdf ? 'application/pdf' : 'image/jpeg',
     );
+    final preview = ref.watch(documentPreviewProvider(document));
     return Scaffold(
       backgroundColor: AppColors.cameraBackground,
       appBar: AppBar(
@@ -825,8 +822,16 @@ class DocumentViewerScreen extends ConsumerWidget {
       body: SafeArea(
         child: preview.when(
           loading: () => const LoadingView(),
-          error: (error, _) => ErrorView(
-            message: error is ApiError ? error.message : 'Belge açılamadı.',
+          // On the light background: the message is dark text.
+          error: (error, _) => ColoredBox(
+            color: AppColors.bg,
+            child: ErrorView(
+              message: error is ApiError ? error.message : 'Belge açılamadı.',
+              onRetry: () {
+                ref.invalidate(documentBytesProvider(documentId));
+                ref.invalidate(documentPreviewProvider(document));
+              },
+            ),
           ),
           data: (bytes) => InteractiveViewer(
             maxScale: 5,

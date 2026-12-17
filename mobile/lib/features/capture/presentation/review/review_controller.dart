@@ -28,6 +28,7 @@ class ReviewState {
     this.form,
     this.observationId,
     this.notice,
+    this.canRetry = false,
     this.payload,
     this.retainedImage,
     this.result,
@@ -50,6 +51,17 @@ class ReviewState {
 
   /// Why the form is empty (extraction failed, AI reading off ...), in Turkish.
   final String? notice;
+
+  /// Reading may work a moment later (no connection, the AI did not answer).
+  final bool canRetry;
+
+  /// Offer "Tekrar oku": only while nothing was typed, because reading again replaces the form.
+  bool get offersRetry =>
+      canRetry &&
+      phase == ReviewPhase.editing &&
+      form != null &&
+      form!.merchant.trim().isEmpty &&
+      form!.totalMinor == null;
   final CapturePayload? payload;
   final File? retainedImage;
 
@@ -64,6 +76,7 @@ class ReviewState {
     form: form ?? this.form,
     observationId: observationId,
     notice: notice,
+    canRetry: canRetry,
     payload: payload,
     retainedImage: retainedImage,
     result: result,
@@ -129,8 +142,28 @@ class ReviewController extends _$ReviewController {
         'Yapay zekâ ile okuma kapalı. Bilgileri kendin girebilirsin.',
       );
     } on ApiError catch (error) {
-      _manual(payload, result, _noticeFor(error));
+      _manual(
+        payload,
+        result,
+        _noticeFor(error),
+        canRetry: _retryable.contains(error.code),
+      );
     }
+  }
+
+  static const _retryable = {
+    'NETWORK_UNREACHABLE',
+    'NETWORK_TIMEOUT',
+    'EXTRACTION_FAILED',
+    'INTERNAL_ERROR',
+    'RATE_LIMITED',
+  };
+
+  /// "Tekrar oku": send the same masked text again.
+  Future<void> retry() async {
+    final result = state.result;
+    if (result == null || !state.offersRetry) return;
+    await start(result);
   }
 
   /// Open an interrupted review again from what the server kept (the app was closed or killed
@@ -156,12 +189,18 @@ class ReviewController extends _$ReviewController {
     );
   }
 
-  void _manual(CapturePayload payload, CaptureResult result, String notice) {
+  void _manual(
+    CapturePayload payload,
+    CaptureResult result,
+    String notice, {
+    bool canRetry = false,
+  }) {
     if (!ref.mounted) return;
     state = ReviewState(
       phase: ReviewPhase.editing,
       form: ReviewForm.empty(payload),
       notice: notice,
+      canRetry: canRetry,
       payload: payload,
       retainedImage: result.retainedImage,
       result: result,
@@ -174,6 +213,12 @@ class ReviewController extends _$ReviewController {
     'QR_INVALID' => 'QR kodu okunamadı. Bilgileri kendin girebilirsin.',
     'NETWORK_UNREACHABLE' ||
     'NETWORK_TIMEOUT' => 'Sunucuya ulaşılamadı. Bilgileri kendin girebilirsin.',
+    'AI_DAILY_LIMIT' =>
+      'Bugünkü ücretsiz yapay zekâ kullanım hakkı doldu. Bilgileri kendin '
+          'girebilirsin.',
+    'RATE_LIMITED' =>
+      'Kısa sürede çok fazla fiş okundu. Bir dakika sonra tekrar okut ya da '
+          'bilgileri kendin gir.',
     _ => 'Fiş şu an okunamadı. Bilgileri kendin girebilirsin.',
   };
 

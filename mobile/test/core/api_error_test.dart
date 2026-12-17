@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:receiptbox/core/networking/api_error.dart';
@@ -67,6 +69,24 @@ void main() {
         expect(error.message, 'Bir şeyler ters gitti. Tekrar dene.');
       },
     );
+  });
+
+  test('every error code of the backend has its own Turkish message', () {
+    final source = File('../backend/app/core/errors.py').readAsStringSync();
+    final codes = {
+      for (final match in RegExp(
+        r'^    code = "([A-Z_]+)"',
+        multiLine: true,
+      ).allMatches(source))
+        match.group(1)!,
+    };
+    expect(codes.length, greaterThan(20));
+
+    final generic = messageForCode('SOMETHING_NEW');
+    final missing = codes
+        .difference({'BAD_REQUEST', 'CONFLICT'}) // base classes, never raised
+        .where((code) => messageForCode(code) == generic);
+    expect(missing, isEmpty);
   });
 
   group('rate limit', () {
