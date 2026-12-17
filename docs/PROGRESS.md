@@ -21,7 +21,7 @@ Update after every phase. Newest entry on top of the log.
 | P12 | Products, warranties, returns, refunds | ✅ Done | 2026-11-25 |
 | P13 | Reminders & local notifications | ✅ Done | 2026-11-26 |
 | P14 | AI assistant | ✅ Done | 2026-11-26 |
-| P15 | Evaluation harness & experiments | 🟨 Part A done; part B waits for the owner's receipts | |
+| P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 running (55/105) | |
 | P16 | Hardening, security tests, demo | ⬜ | |
 
 Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
@@ -35,6 +35,13 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Manual test steps for the owner:
 - Known gaps / follow-ups:
 -->
+
+### 2026-12-17 — E2 on synthetic pairs; E1 day 2 (P-132)
+- Done: E2 run on 900 synthetic pairs; table and precision-recall figure in `docs/report_assets/e2_*`, marked as synthetic. Thresholds 95 / 70 kept, reason in P-132. E1: 55 of 105 test receipts done (day 2).
+- Tests added: none (report output only); experiments 48 passed.
+- Manual test steps for the owner: read `docs/report_assets/e2_matching.md`, including the note under the tables.
+- Known gaps: matching is not measured on real data; spec 19 asks for real pairs too, so say this in the report. E1 needs about 2 more days.
+- Next: E1 until done, then its report table and the owner's notes on 10 E1 errors; then P15 closes.
 
 ### 2026-12-16 — E1 day 1 and two fixes in the harness (P-131)
 - Done: E1 on the test part started (S1-S4, within the free daily budget): 23 of 105 receipts so far. Two bugs found and fixed: cached category answers could not be read back (S3 / S4 category was ~0 %), and a request refused by the daily budget was scored as a wrong category.

@@ -45,5 +45,8 @@ upgrade head`), then `cd ai/experiments && uv sync`.
 
 Pipeline checks without real data (their numbers are not results):
 `uv run python make_synthetic_e1.py`, then `uv run python e1_extraction.py --dataset
-receipts_synthetic --provider fake --split all`; `uv run python synth_bank_rows.py`, then
-`uv run python e2_matching.py --pairs synthetic`.
+receipts_synthetic --provider fake --split all`.
+
+E2 in the report uses synthetic pairs (P-132: the receipts were not paid with cards whose
+statements the owner can see): `uv run python synth_bank_rows.py`, then `uv run python e2_matching.py --pairs
+synthetic`. A run on real pairs, once there is one, replaces it in the report.

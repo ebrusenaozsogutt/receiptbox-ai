@@ -1,6 +1,6 @@
 """Tables (Markdown) and figures (PNG) with Turkish captions for the report, from the LATEST run
 of each experiment, into docs/report_assets/. Only real runs are used; an experiment without a
-run (or with only a synthetic pipeline check) gets no asset.
+run gets no asset. E2 uses synthetic pairs and every caption says so (P-132).
 
     cd ai/experiments && uv run python make_report_assets.py
 """
@@ -203,8 +203,98 @@ def e3_assets() -> list[str]:
     return ["e3_assistant.md", "e3_correct_by_group.png"]
 
 
+# ---- E2 -----------------------------------------------------------------------------------------
+
+KIND_TR = {"1:1": "Aynı alışveriş (1:1)", "1:N": "Taksit satırı (1:N)"}
+SYSTEM_TR = {"deterministic": "Uygulamanın puanlaması", "logistic_regression": "Lojistik regresyon"}
+
+
+def e2_assets() -> list[str]:
+    run = latest_run("e2_real") or latest_run("e2_synthetic")
+    if run is None:
+        return []
+    summary = json.loads((run / "summary.json").read_text("utf-8"))
+    synthetic = summary["pairs"] == "synthetic"
+    kinds = summary["kinds"]
+    data = "SENTETİK (uydurma) fiş–banka çiftleri" if synthetic else "gerçek fiş–banka çiftleri"
+    counts = "; ".join(f"{k}: {v['n']} çift, {v['positives']} eşleşme" for k, v in kinds.items())
+    lines = [
+        f"**Tablo E2-1. Fiş–banka eşleştirme başarısı.** Veri: {data}. {counts}. Lojistik "
+        "regresyon aynı özelliklerle, 5 katlı çapraz doğrulama ile. F1, en iyi eşikte; köşeli "
+        "parantez: %95 bootstrap güven aralığı.",
+        "",
+        "| Tür | Sistem | Ortalama kesinlik (AP) | En iyi eşik | Kesinlik | Duyarlılık | F1 [%95 GA] |",
+        "|---|---|---:|---:|---:|---:|---|",
+    ]
+    for kind, result in kinds.items():
+        for system, label in SYSTEM_TR.items():
+            s = result[system]
+            best = s["best_f1_threshold"]
+            threshold = f"{best['threshold']:.1f}".replace(".", ",")
+            lines.append(
+                f"| {KIND_TR[kind]} | {label} | {pct(s['average_precision'])} | {threshold} | "
+                f"{pct(best['precision'])} | {pct(best['recall'])} | {ci(s['best_f1_ci'])} |"
+            )
+    lines += [
+        "",
+        f"**Tablo E2-2. Uygulamadaki eşiklerin davranışı (1:1).** Veri: {data}.",
+        "",
+        "| Eşik | Uygulama ne yapar | Kesinlik | Duyarlılık | F1 |",
+        "|---|---|---:|---:|---:|",
+    ]
+    det = kinds["1:1"]["deterministic"]
+    for key, label, action in (
+        ("at_auto_95", "≥ 95", "Kendisi birleştirir (geri alınabilir)"),
+        ("at_suggest_70", "≥ 70", "Birleştirir ya da kullanıcıya sorar"),
+    ):
+        m = det[key]
+        lines.append(
+            f"| {label} | {action} | {pct(m['precision'])} | {pct(m['recall'])} | {pct(m['f1'])} |"
+        )
+    if synthetic:
+        lines += [
+            "",
+            "Not: Çiftler sentetiktir: 8 mağaza, bankaların yazdığı ad biçimleri, 0-3 gün geç "
+            "işlenen satırlar, eksik saatler ve zor olumsuz örnekler (aynı mağaza farklı tutar, "
+            "aynı tutar farklı mağaza, yakın tutar) elle yazılmış kurallarla üretilmiştir. Kuralları "
+            "yazan, puanlamayı da bildiği için sonuçlar gerçek hayattaki başarıyı göstermez; "
+            "sistemlerin karşılaştırmasını ve eşiklerin davranışını gösterir. Lojistik regresyon "
+            "bu üretim kurallarını öğrenebildiği için avantajlıdır. Gerçek veriyle ölçüm "
+            "yapılamadı: eldeki fişler, hareketlerine erişilebilen kartlarla ödenmemişti.",
+        ]
+    write("e2_matching.md", "\n".join(lines))
+
+    figure, axes = plt.subplots(1, len(kinds), figsize=(4.5 * len(kinds), 4), squeeze=False)
+    colors = {"deterministic": "#0E5E57", "logistic_regression": "#C8702A"}
+    for axis, (kind, result) in zip(axes[0], kinds.items(), strict=True):
+        rows = list(
+            csv.DictReader((run / f"pr_{kind.replace(':', '')}.csv").open(encoding="utf-8"))
+        )
+        for system, label in SYSTEM_TR.items():
+            points = [r for r in rows if r["system"] == system]
+            axis.plot(
+                [float(r["recall"]) * 100 for r in points],
+                [float(r["precision"]) * 100 for r in points],
+                label=label,
+                color=colors[system],
+            )
+        axis.set_xlim(0, 102)
+        axis.set_ylim(0, 102)
+        axis.set_xlabel("Duyarlılık (%)")
+        axis.set_ylabel("Kesinlik (%)")
+        axis.set_title(f"{KIND_TR[kind]}, n={result['n']}")
+        axis.legend(loc="lower left", fontsize=8)
+    figure.suptitle("E2: kesinlik-duyarlılık" + (" (sentetik çiftler)" if synthetic else ""))
+    figure.tight_layout()
+    figure.savefig(REPORT_ASSETS / "e2_pr_curves.png", dpi=150)
+    plt.close(figure)
+    return ["e2_matching.md", "e2_pr_curves.png"]
+
+
 def index(made: list[str]) -> None:
     captions: dict[str, Any] = {
+        "e2_matching.md": "E2 eşleştirme, sentetik çiftler: sistemler ve eşikler (Tablo E2-1, E2-2)",
+        "e2_pr_curves.png": "E2 eşleştirme, sentetik çiftler: kesinlik-duyarlılık eğrileri",
         "e3_assistant.md": "E3 asistan: ölçütler, gruplar, hata analizi (Tablo E3-1 – E3-3)",
         "e3_correct_by_group.png": "E3 asistan: gruplara göre doğru cevap oranı",
         "e4_privacy.md": "E4 gizlilik: türe göre recall, yanlış pozitif, OCR hatası (Tablo E4-1 – E4-3)",
@@ -214,8 +304,8 @@ def index(made: list[str]) -> None:
         "# Rapor tabloları ve şekilleri (P15)",
         "",
         "`ai/experiments/make_report_assets.py` ile her deneyin son gerçek çalışmasından üretilir. "
-        "Elle yazılmış sayı yoktur. E1 (fiş okuma) ve E2 (eşleştirme) gerçek etiketli veri "
-        "gelince eklenecek.",
+        "Elle yazılmış sayı yoktur. E2 (eşleştirme) sentetik çiftlerle ölçüldü; "
+        "E1 (fiş okuma) ölçümü bitince eklenecek.",
         "",
     ]
     lines += [f"- `{name}`: {captions.get(name, '')}" for name in made]
@@ -223,7 +313,7 @@ def index(made: list[str]) -> None:
 
 
 def main() -> None:
-    made = e3_assets() + e4_assets()
+    made = e2_assets() + e3_assets() + e4_assets()
     index(made)
     print("written:", ", ".join(made))
 
