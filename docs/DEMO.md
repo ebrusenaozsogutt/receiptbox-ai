@@ -9,6 +9,7 @@ Bütün veriler uydurmadır: gerçek fiş, gerçek banka ekranı ya da gerçek k
 
 1. Uygulamada yeni bir hesap aç. E-posta `@example.com` ile bitmeli, örneğin `demo@example.com`. Şifreyi sen belirle.
 2. Yapay zekâ iznini **aç** (izin kapalıysa fiş ve banka ekranı okunmaz).
+3. Telefona imzalı sürümü kur: [README](../README.md), bölüm 3.5.
 
 ### Her demodan önce (aynı gün)
 
@@ -101,3 +102,26 @@ Yeniden prova için yukarıdaki `--reset` komutu yeterli. Taranan fişlerin art�
 ```powershell
 docker compose -f infra/docker-compose.yml exec backend python -m app.maintenance.orphan_files --apply
 ```
+
+## 5. Kablosuz demo (isteğe bağlı, henüz telefonda denenmedi)
+
+Varsayılan yol USB kablosudur ve en güvenilir olanıdır. Kablo istemiyorsan telefon, bilgisayarın kendi Wi-Fi ağına bağlanır. Okulun ortak ağı kullanılmaz: bağlantı şifresiz (http) olduğu için parola o ağda okunabilir.
+
+1. Windows'ta **Ayarlar → Ağ ve İnternet → Mobil etkin nokta**'yı aç, telefonu bu ağa bağla.
+2. Sunucuyu bu ağa aç (bu PowerShell penceresinde):
+
+```powershell
+$env:BACKEND_BIND = "192.168.137.1"
+```
+
+```powershell
+docker compose -f infra/docker-compose.yml up -d
+```
+
+3. Uygulamayı bu adresle derle ve kur:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File infra/build_release.ps1 -Server http://192.168.137.1:8000
+```
+
+Windows Güvenlik Duvarı sorarsa Docker'a izin ver. Kabloya dönmek için yeni bir PowerShell penceresinde `docker compose ... up -d` komutunu ve derlemeyi (`-Server` olmadan) yeniden çalıştır.

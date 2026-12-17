@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Converted 1:1 from docs/design/icon/receiptbox_adaptive_foreground.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="2" android:translateY="-5.5">
+        <path
+            android:fillColor="#050807"
+            android:strokeColor="#E2C383"
+            android:strokeWidth="1.5"
+            android:strokeLineJoin="round"
+            android:pathData="M52,40 L76,53 L52,66 L28,53 Z"/>
+        <path
+            android:fillColor="#0B1412"
+            android:strokeColor="#E9D19A"
+            android:strokeWidth="1.2"
+            android:strokeLineJoin="round"
+            android:pathData="M43 68 V32 l3 -3 3 3 3 -3 3 3 3 -3 3 3 V68 Z"/>
+        <path
+            android:strokeColor="#E9D19A"
+            android:strokeWidth="1.7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M46.5 47 L50 43 L53 45.5 L57.5 38.5"/>
+        <path
+            android:strokeColor="#E9D19A"
+            android:strokeWidth="1.7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M54.2 38.2 H57.8 V41.8"/>
+        <path
+            android:strokeColor="#C9A45C"
+            android:strokeWidth="0.8"
+            android:strokeLineCap="round"
+            android:strokeAlpha="0.7"
+            android:pathData="M46.5 51 H57.5"/>
+        <path
+            android:fillColor="#141E1C"
+            android:strokeColor="#E2C383"
+            android:strokeWidth="1.5"
+            android:strokeLineJoin="round"
+            android:pathData="M28,53 L52,66 L52,90 L28,77 Z"/>
+        <path
+            android:fillColor="#0E1715"
+            android:strokeColor="#E2C383"
+            android:strokeWidth="1.5"
+            android:strokeLineJoin="round"
+            android:pathData="M52,66 L76,53 L76,77 L52,90 Z"/>
+    </group>
+</vector>

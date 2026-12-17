@@ -258,7 +258,7 @@ Try a name you know in several spellings in the text (`MİGROS TİCARET AŞ`, `M
 
 **On the emulator (debug build): the synthetic e-Archive invoice with a QR code**
 1. Put the sample on the emulator (made-up invoice, see 3.3 for generating samples): `adb push ai/datasets/synthetic/einvoice_qr.pdf /sdcard/Download/`
-2. Files app → Downloads → long-press `einvoice_qr.pdf` → **Share** → **ReceiptBox AI** → **Fiş veya fatura**.
+2. Files app → Downloads → long-press `einvoice_qr.pdf` → **Share** → **ReceiptBox** → **Fiş veya fatura**.
 3. The result screen says **"e-Fatura QR kodu bulundu"**, hides the name and the T.C. kimlik no (`[NAME]`, `[TCKN]`).
 4. Scroll down: **Sunucu (yalnızca debug)** → **Sunucuya gönder (debug)**. Signed in, with the AI switch in Settings on (QR works without it too), you see: source "e-Fatura QR + metin", total **2499.00 TL**, date **2026-11-14**, a merchant and category suggestion ("Teknoloji (yapay zekâ)") and the confidence of each field. With the Settings switch off the answer says "yapay zekâ kullanılmadı" and has no merchant or items.
 5. Do the same with a normal receipt photo (Galeriden Ekle): the panel sends the masked text to `/extract/receipt` and shows the suggestions; with the Settings switch off it says that AI reading is off and sends nothing.
@@ -440,7 +440,7 @@ The first build takes several minutes (Gradle downloads things).
    ```
 3. **Gallery:** (+) → **Galeriden Ekle** → **Fotoğraf seç** → pick `receipt_market.jpg` → choose **Fiş veya fatura**. You should see "3 hassas bilgi gizlendi: 1 telefon, 1 isim, 1 kart numarası", the phone number as `[PHONE]`, the customer as `[NAME]`, the card as `[CARD]`, and **TOPLAM 270,30** still readable. Scroll down: the original text is shown below (debug builds only).
 4. **Bank screenshot:** (+) → **Banka Ekran Görüntüsü** → pick `bank_screenshot.jpg`: the balance line, IBAN, card number and account holder are replaced; the spending rows stay.
-5. **Share:** open the emulator's **Files** app → Downloads → long-press `invoice_2pages.pdf` → **Share** → **ReceiptBox AI** → choose the kind. "2 sayfa okundu", the name after "Sayın" is `[NAME]`. (The same works from any app's share button, also while you are signed out: the file waits and is offered after you sign in.)
+5. **Share:** open the emulator's **Files** app → Downloads → long-press `invoice_2pages.pdf` → **Share** → **ReceiptBox** → choose the kind. "2 sayfa okundu", the name after "Sayın" is `[NAME]`. (The same works from any app's share button, also while you are signed out: the file waits and is offered after you sign in.)
 6. **Camera:** (+) → **Fiş Tara**. The first time Android asks for the camera permission. "Don't allow" shows an explanation and a **Galeriden ekle** button. The emulator's virtual scene shows a living room: take a picture and you get "Okunamadı" (there is no text in it); **Tekrar dene** goes back to the camera. A real receipt through a real phone camera is still to be checked (see `docs/PROGRESS.md`, known gaps).
 7. **Offline:** switch the emulator to airplane mode and repeat step 3: it works the same (the OCR models are inside the app).
 
@@ -479,7 +479,7 @@ Do not take screenshots with `adb` in a loop while it runs: that disturbs the te
 
 `dart run build_runner build` generates the `*.g.dart` files (Riverpod providers). They are git-ignored, so run it after cloning and after changing a provider.
 
-### 3.4 Your real phone over USB (later)
+### 3.4 Your real phone over USB
 
 1. On the phone: **Settings → About phone →** tap **Build number** 7 times, then **Settings → Developer options → USB debugging: on**.
 2. Plug in the cable and accept the "Allow USB debugging" prompt. Check: `adb devices` should list your phone as `device`. (`adb` is in `%LOCALAPPDATA%\Android\Sdk\platform-tools`.)
@@ -491,6 +491,30 @@ Do not take screenshots with `adb` in a loop while it runs: that disturbs the te
    ```powershell
    flutter run --dart-define=API_BASE_URL=http://localhost:8000
    ```
+
+### 3.5 The release APK (signed, version 1.0.0)
+
+The app for the demo: no debug banner, faster, signed with your own key. Run everything from the project folder.
+
+1. Build it:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File infra/build_release.ps1
+   ```
+   **The first run asks for a password you choose**, twice (8 characters or more, no spaces, no Turkish letters), and makes the signing key. The result is `mobile/build/ReceiptBox-1.0.0.apk`.
+2. **Back up the key now:** copy the folder `%USERPROFILE%\receiptbox-keys` to another place (a USB stick) and write the password down. Android accepts an update only when it has the same signature; without the key you would have to uninstall the app first. Key and password never go into git or a chat. `mobile/android/key.properties` holds the password for the next builds and is git-ignored.
+3. If the phone has the app from `flutter run`, uninstall it first (its signature is different). Your data is on the server; you only log in again.
+4. Plug in the phone (3.4) and install:
+   ```powershell
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r mobile/build/ReceiptBox-1.0.0.apk
+   ```
+5. Connect it to the server on your PC (again each time the cable was out):
+   ```powershell
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reverse tcp:8000 tcp:8000
+   ```
+
+The server address is built into the APK; the default is this cable connection. For a demo without a cable see [`docs/DEMO.md`](docs/DEMO.md), section 5. Plain `http://` to any other address is refused, because the password and the token would be readable on the network.
+
+Without `key.properties`, `flutter build apk --release` still works but signs with the debug key and says so.
 
 ---
 
@@ -504,6 +528,7 @@ Do not take screenshots with `adb` in a loop while it runs: that disturbs the te
 | `pytest` cannot connect to the database | Start it: `docker compose -f infra/docker-compose.yml up -d db`. Tests use `127.0.0.1:5433`. |
 | Database connections are slow (about 2 seconds each) | Use `127.0.0.1` instead of `localhost` in the database URLs (some Windows PCs try IPv6 first). The defaults already do. |
 | App shows "Sunucu: bağlantı yok" | Is the backend running? Open <http://localhost:8000/api/v1/health> in your PC browser. On a real phone use `adb reverse` (3.4). |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed app has another signature (debug or another key). Uninstall it, then install again (3.5). |
 | Emulator is very slow or does not start | Run `emulator -accel-check` from `%LOCALAPPDATA%\Android\Sdk\emulator`. Make sure virtualization is on in BIOS and "Windows Hypervisor Platform" is enabled in Windows Features. |
 | `flutter doctor` complains about Android licenses | `flutter doctor --android-licenses` |
 

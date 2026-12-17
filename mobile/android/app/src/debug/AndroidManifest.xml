@@ -5,6 +5,7 @@
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- DEBUG BUILDS ONLY: allow plain http:// so the app can reach the local backend
-         (http://10.0.2.2:8000 on the emulator). Release builds keep cleartext traffic blocked. -->
+         (http://10.0.2.2:8000 on the emulator). Dart's HTTP client ignores this setting, so the
+         server address of a release build is checked by infra/build_release.ps1. -->
     <application android:usesCleartextTraffic="true"/>
 </manifest>

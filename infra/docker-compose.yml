@@ -42,7 +42,9 @@ services:
       # fills the empty volume from the image's /app/storage, owned by the app's user.
       - receipt_files:/app/storage
     ports:
-      - "127.0.0.1:8000:8000"
+      # Only this PC can reach it (a phone over USB: `adb reverse`). For a phone on the PC's own
+      # Wi-Fi hotspot: $env:BACKEND_BIND = "192.168.137.1" before `up` (docs/DEMO.md).
+      - "${BACKEND_BIND:-127.0.0.1}:8000:8000"
 
 volumes:
   db_data:

@@ -33,6 +33,8 @@ def draw_rows(
     lines: list[str], path: Path, *, width: int, face: str, bold: str, size: int, gap: int
 ) -> None:
     """One line per row; the part after the tab stands at the right edge."""
+    # Twice the size: the app warns about pictures with a long edge under 1200 pixels.
+    width, size, gap = width * 2, size * 2, gap * 2
     margin = size * 2
     image = Image.new("RGB", (width, margin * 2 + len(lines) * (size + gap)), "white")
     draw = ImageDraw.Draw(image)

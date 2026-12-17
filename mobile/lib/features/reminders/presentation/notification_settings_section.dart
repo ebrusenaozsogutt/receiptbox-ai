@@ -69,7 +69,7 @@ class NotificationSettingsSection extends ConsumerWidget {
               title: const Text('Bildirimler kapalı'),
               subtitle: const Text(
                 'Hatırlatmaları alamazsın. İzin ver; pencere açılmazsa telefonun '
-                'Ayarlar > Uygulamalar > ReceiptBox AI > Bildirimler bölümünden aç.',
+                'Ayarlar > Uygulamalar > ReceiptBox > Bildirimler bölümünden aç.',
               ),
               trailing: TextButton(
                 key: const Key('notifications_permission_button'),

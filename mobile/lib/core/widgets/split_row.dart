@@ -142,19 +142,25 @@ class RenderSplitRow extends RenderBox
               start,
               BoxConstraints(minWidth: startWidth, maxWidth: startWidth),
             );
-      final height = math.max(startSize.height, endSize.height);
+      // A taller box (the minimum height of an input field) keeps the parts in its middle.
+      final size = constraints.constrain(
+        Size(maxWidth, math.max(startSize.height, endSize.height)),
+      );
       if (!dry) {
         if (start != null) {
-          _offset(start, Offset(0, (height - startSize.height) / 2));
+          _offset(start, Offset(0, (size.height - startSize.height) / 2));
         }
         if (end != null) {
           _offset(
             end,
-            Offset(maxWidth - endSize.width, (height - endSize.height) / 2),
+            Offset(
+              maxWidth - endSize.width,
+              (size.height - endSize.height) / 2,
+            ),
           );
         }
       }
-      return constraints.constrain(Size(maxWidth, height));
+      return size;
     }
 
     final startSize = start == null
@@ -164,20 +170,22 @@ class RenderSplitRow extends RenderBox
             BoxConstraints(minWidth: maxWidth, maxWidth: maxWidth),
           );
     final endSize = measure(end!, BoxConstraints(maxWidth: maxWidth));
-    final top = startSize.height + (start == null ? 0 : _runGap);
+    final below = startSize.height + (start == null ? 0 : _runGap);
+    final size = constraints.constrain(Size(maxWidth, below + endSize.height));
+    final top = (size.height - below - endSize.height) / 2;
     if (!dry) {
-      if (start != null) _offset(start, Offset.zero);
+      if (start != null) _offset(start, Offset(0, top));
       _offset(
         end,
         Offset(
           _endAlignment == SplitEndAlignment.start
               ? 0.0
               : maxWidth - endSize.width,
-          top,
+          top + below,
         ),
       );
     }
-    return constraints.constrain(Size(maxWidth, top + endSize.height));
+    return size;
   }
 
   void _offset(RenderBox child, Offset offset) =>

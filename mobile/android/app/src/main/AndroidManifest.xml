@@ -1,7 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Camera for "Fiş Tara". Not required: the app also works on devices without a camera
-         (gallery and share still work). Nothing here needs the network. -->
+         (gallery and share still work). -->
     <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- The camera plugin asks for the microphone (video). The app only takes photos. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <!-- The backend. Debug builds get this from their own manifest, release builds from here. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <!-- P13 local reminders. POST_NOTIFICATIONS is asked at run time (Android 13+) after an
@@ -13,7 +18,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
         android:allowBackup="false"
-        android:label="ReceiptBox AI"
+        android:label="ReceiptBox"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

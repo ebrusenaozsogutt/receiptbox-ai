@@ -22,7 +22,7 @@ Update after every phase. Newest entry on top of the log.
 | P13 | Reminders & local notifications | ✅ Done | 2026-11-26 |
 | P14 | AI assistant | ✅ Done | 2026-11-26 |
 | P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 running (55/105) | |
-| P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security, error handling, demo data and script done | |
+| P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security, error handling, demo data and script, release build done; open: the phone, D-024, architecture document | |
 
 Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 
@@ -35,6 +35,14 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Manual test steps for the owner:
 - Known gaps / follow-ups:
 -->
+
+### 2026-12-17 — P16 release build 1.0.0 (P-137)
+- Done: name "ReceiptBox", launcher and notification icon from the approved design, signed release build with `infra/build_release.ps1`, README 3.5, an optional demo over the PC's own hotspot (`docs/DEMO.md`, section 5), microphone permission removed.
+- Fixed, found by trying the release APK: no receipt or QR code could be read in release builds (R8 removed ML Kit's constructors); the text in the review form's fields stood at the top of its box since P-120. The demo pictures are twice as large, so the "Fotoğraf küçük" hint no longer appears.
+- Tests added: 2 in `split_row_test.dart` (red before the fix). Flutter **872**, backend **1722**, all passed.
+- Checked on the emulator with a throw-away key and account, both deleted: install, login, Home (26.001,80 TL), notification icon, scheduled reminders, Migros receipt from the gallery read and saved, camera preview, an e-invoice PDF with a QR code shared from the Files app.
+- Manual test steps for the owner: README 3.5 (build with your own password, back up the key, uninstall the old app, install, `adb reverse`), then `docs/DEMO.md`.
+- Known gaps / follow-ups: not yet on a real phone (so the P16 criterion stays open); a photo taken with the camera was not read in the release build; the hotspot option is not tried; R8 problems do not show in CI, so after a package update try one receipt in the release APK. When another app shares a file without read permission, the app closes (seen only with a test command; normal sharing gives the permission).
 
 ### 2026-12-17 — P16 demo data and demo script (P-136)
 - Done: `scripts/seed_demo.py` (24 purchases over three months, 3 products, 2 budgets, `--reset`), `scripts/demo_images.py` (bank screen, Migros and MediaMarkt receipts, all made up), `docs/DEMO.md` (Turkish, about 7 minutes, with a fallback path).

@@ -268,7 +268,7 @@ class ReceiptBoxApp extends ConsumerWidget {
     ref.read(sharedInboxProvider);
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
-      title: 'ReceiptBox AI',
+      title: 'ReceiptBox',
       routerConfig: router,
       // Local reminders (P13): sync on sign-in, resume and changes; open tapped ones.
       builder: (context, child) => MediaQuery.withClampedTextScaling(
