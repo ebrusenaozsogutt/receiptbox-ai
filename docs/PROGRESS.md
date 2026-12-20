@@ -21,7 +21,7 @@ Update after every phase. Newest entry on top of the log.
 | P12 | Products, warranties, returns, refunds | ✅ Done | 2026-11-25 |
 | P13 | Reminders & local notifications | ✅ Done | 2026-11-26 |
 | P14 | AI assistant | ✅ Done | 2026-11-26 |
-| P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 running (55/105) | |
+| P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 running (95/105) | |
 | P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security, error handling, demo data and script, release build done; architecture document and README done; D-024 and D-025 coded; open: the phone, E3 rerun | |
 
 Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
@@ -35,6 +35,10 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Manual test steps for the owner:
 - Known gaps / follow-ups:
 -->
+
+### 2026-12-20 — E1 day 3
+- Done: 95 of 105 test receipts (80 requests, the experiment budget). Interim, S1 / S2 / S3 / S4: total 32.6 / 94.7 / 94.7 / 94.7 %, date 58.9 / 77.9 / 80.0 / 80.0 %, category 0 / 92.6 / 91.6 / 91.6 %, merchant 17.2 / 44.8 / 44.8 / 44.8 %, item F1 0.26 / 0.85 / 0.86 / 0.86. Final numbers and CIs come with the last 10 receipts.
+- Next: the last 10 receipts (about 20 requests) on the next quota day, then the E1 report table; the E3 rerun for `assistant.v2` can start the same day.
 
 ### 2026-12-17 — P16 assistant: the year of "geçen ay" (D-024), paid installments (D-025)
 - Done: `assistant.v2` (P-138). "Geçen ay" with the wrong year is refused by the backend and asked again; the answer to "Kalan taksitlerim?" gets a note naming the payments that are already paid.
