@@ -22,10 +22,10 @@ Hyper-parameter sweeps beyond thresholds, training any OCR/LLM model.
 ## Acceptance criteria
 
 - [x] One command per experiment reproduces results from cached responses. *(E3 replays from `ai/experiments/cache/e3/`; E4 is seeded; E1 / E2 the same once data exists.)*
-- [ ] E1 run on ≥ 150 labelled receipts (or all available, stated in the report).
+- [x] E1 run on ≥ 150 labelled receipts (or all available, stated in the report). *(All 144 labelled receipts; the 105 of the test part are scored, the dev part's shops were used for the prompts. Stated in Tablo E1-1. S1-S4; S5 not run.)*
 - [x] E2 PR curve and threshold table produced; chosen thresholds written back to backend config with justification in DECISIONS. *(Synthetic pairs only; 95 / 70 confirmed, config unchanged: P-132.)*
 - [x] E3 run on ≥ 60 questions; E4 on ≥ 500 synthetic samples. *(88 questions, 600 texts.)*
-- [ ] `docs/report_assets/` contains all tables/figures with captions.
+- [x] `docs/report_assets/` contains all tables/figures with captions. *(E1 added 2026-12-21; E3 shows the last complete run until the `assistant.v2` rerun is done.)*
 
 ## Tests
 

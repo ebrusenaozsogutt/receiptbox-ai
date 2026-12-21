@@ -1,7 +1,9 @@
 # Rapor tabloları ve şekilleri (P15)
 
-`ai/experiments/make_report_assets.py` ile her deneyin son gerçek çalışmasından üretilir. Elle yazılmış sayı yoktur. E2 (eşleştirme) sentetik çiftlerle ölçüldü; E1 (fiş okuma) ölçümü bitince eklenecek.
+`ai/experiments/make_report_assets.py` ile her deneyin son gerçek çalışmasından üretilir. Elle yazılmış sayı yoktur. E1 gerçek fişlerle, E2 (eşleştirme) sentetik çiftlerle ölçüldü. E3 için son TAMAMLANMIŞ çalışma kullanılır.
 
+- `e1_extraction.md`: E1 fiş okuma, gerçek fişler: alan doğruluğu, ürün kalemleri (Tablo E1-1, E1-2)
+- `e1_fields.png`: E1 fiş okuma: sistemlere göre alan doğruluğu
 - `e2_matching.md`: E2 eşleştirme, sentetik çiftler: sistemler ve eşikler (Tablo E2-1, E2-2)
 - `e2_pr_curves.png`: E2 eşleştirme, sentetik çiftler: kesinlik-duyarlılık eğrileri
 - `e3_assistant.md`: E3 asistan: ölçütler, gruplar, hata analizi (Tablo E3-1 – E3-3)

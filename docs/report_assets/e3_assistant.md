@@ -1,4 +1,4 @@
-**Tablo E3-1. Asistan değerlendirmesi.** Model: gemini-3.5-flash-lite (ücretsiz plan), tohumlanmış değerlendirme veritabanı, bugün = 26.11.2026; altın cevaplar uygulamadan bağımsız SQL ile hesaplandı. Köşeli parantez: %95 bootstrap güven aralığı.
+**Tablo E3-1. Asistan değerlendirmesi.** Model: gemini-3.5-flash-lite (ücretsiz plan), istem assistant.v1, tohumlanmış değerlendirme veritabanı, bugün = 26.11.2026; altın cevaplar uygulamadan bağımsız SQL ile hesaplandı. Köşeli parantez: %95 bootstrap güven aralığı.
 
 | Ölçüt | n | Değer [%95 GA] |
 |---|---:|---|

@@ -31,6 +31,19 @@ GROUP_TR = {
 }
 
 
+def latest_complete_e3() -> Path | None:
+    """The newest E3 run that asked every question: a rerun spread over several quota days
+    (D-016) must not replace the report's numbers with a half-finished one."""
+    folder = latest_run("e3")
+    if folder is None:
+        return None
+    for run in sorted((p for p in folder.parent.iterdir() if p.is_dir()), reverse=True):
+        summary = run / "summary.json"
+        if summary.is_file() and json.loads(summary.read_text("utf-8")).get("complete"):
+            return run
+    return folder
+
+
 def pct(value: float) -> str:
     return f"%{value * 100:.1f}".replace(".", ",")
 
@@ -126,7 +139,7 @@ def e4_assets() -> list[str]:
 
 
 def e3_assets() -> list[str]:
-    run = latest_run("e3")
+    run = latest_complete_e3()
     if run is None:
         return []
     summary = json.loads((run / "summary.json").read_text("utf-8"))
@@ -150,9 +163,10 @@ def e3_assets() -> list[str]:
     ]  # fmt: skip
     if "last_month_period_correct" in summary:  # measured since assistant.v2 (D-024)
         metrics.insert(1, ("'Geçen ay' için doğru yıl ve ay", summary["last_month_period_correct"]))
+    prompt = summary.get("prompt_version", "assistant.v1")
     lines = [
         "**Tablo E3-1. Asistan değerlendirmesi.** Model: "
-        f"{summary['config']['model']} (ücretsiz plan), tohumlanmış değerlendirme veritabanı, "
+        f"{summary['config']['model']} (ücretsiz plan), istem {prompt}, tohumlanmış değerlendirme veritabanı, "
         "bugün = 26.11.2026; altın cevaplar uygulamadan bağımsız SQL ile hesaplandı. "
         f"Köşeli parantez: %95 bootstrap güven aralığı.{partial}",
         "",
@@ -203,6 +217,115 @@ def e3_assets() -> list[str]:
     figure.savefig(REPORT_ASSETS / "e3_correct_by_group.png", dpi=150)
     plt.close(figure)
     return ["e3_assistant.md", "e3_correct_by_group.png"]
+
+
+# ---- E1 -----------------------------------------------------------------------------------------
+
+E1_SYSTEMS = {
+    "S1": "S1: kurallar (regex)",
+    "S2": "S2: dil modeli",
+    "S3": "S3: model + doğrulama",
+    "S4": "S4: QR önce + S3 (uygulama)",
+    "S5": "S5: fotoğraf → çok kipli model",
+}
+E1_FIELDS = {
+    "merchant": "Mağaza",
+    "date": "Tarih",
+    "total_minor": "Toplam",
+    "category": "Kategori",
+}
+LIVE_MS = 1000  # below this the answer came from the cache, not from the model
+
+
+def e1_assets() -> list[str]:
+    run = latest_run("e1_receipts_real")
+    if run is None:
+        return []
+    summary = json.loads((run / "summary.json").read_text("utf-8"))
+    rows = list(csv.DictReader((run / "per_receipt.csv").open(encoding="utf-8")))
+    systems = summary["systems"]
+    n = summary["evaluated"]
+    partial = "" if summary["stopped_at"] is None else " **Ara sonuç** (günlük sınır)."
+    lines = [
+        f"**Tablo E1-1. Fiş okuma: alan doğruluğu.** {n} gerçek fiş (test bölümü; toplam "
+        f"{summary['labelled']} etiketli fişin mağazaya göre ayrılmış kısmı, geliştirme "
+        "bölümündeki mağazalar burada yok). Model "
+        f"{summary['config']['model']} (ücretsiz plan). Yalnızca sahibinin doğruladığı alanlar "
+        "sayıldı; n her alan için ayrıdır. Köşeli parantez: %95 bootstrap güven aralığı."
+        f"{partial}",
+        "",
+        "| Sistem | " + " | ".join(E1_FIELDS.values()) + " | Ürün kalemleri F1 |",
+        "|---|" + "---|" * (len(E1_FIELDS) + 1),
+    ]
+    for key, label in E1_SYSTEMS.items():
+        if key not in systems:
+            continue
+        s = systems[key]
+        cells = [f"{ci(s['fields'][f])} (n={s['fields'][f]['n']})" for f in E1_FIELDS]
+        items = s["items"]
+        cells.append(f"{ci(items['f1_ci'])} (n={items['n_receipts']} fiş)")
+        lines.append(f"| {label} | " + " | ".join(cells) + " |")
+    lines += [
+        "",
+        "**Tablo E1-2. Ürün kalemleri: kesinlik ve duyarlılık** (ad benzerliği ≥ 85 ve fiyat "
+        "aynı).",
+        "",
+        "| Sistem | Kesinlik | Duyarlılık | F1 |",
+        "|---|---:|---:|---:|",
+    ]
+    for key, label in E1_SYSTEMS.items():
+        if key in systems:
+            i = systems[key]["items"]
+            lines.append(
+                f"| {label} | {pct(i['precision'])} | {pct(i['recall'])} | {pct(i['f1'])} |"
+            )
+    live = sorted(
+        float(r["latency_ms"])
+        for r in rows
+        if r["system"] == "S2" and r["latency_ms"] and float(r["latency_ms"]) >= LIVE_MS
+    )
+    rejected = sum(1 for r in rows if r["system"] == "S3" and r["error"])
+    lines += [
+        "",
+        "Notlar:",
+        "- S2, S3 ve S4 aynı model cevabını kullanır (fiş başına bir istek); farkları doğrulama "
+        "ve QR'dır. S1 kategori üretmez, bu yüzden kategoride %0'dır.",
+        f"- S3'ün doğrulaması {rejected} fişin cevabını tutarsız bulup reddetti "
+        "(uygulamada bu fişler boş form ve uyarıyla açılır).",
+    ]
+    if live:
+        median = live[len(live) // 2] / 1000
+        lines.append(
+            f"- Süre: önbellekten gelmeyen {len(live)} istekte medyan {median:.1f} sn ".replace(
+                ".", ","
+            )
+            + "(ölçüm birkaç güne yayıldığı için çoğu cevap önbellekten okundu). Token sayısı "
+            "kaydedilmedi."
+        )
+    if "S5" not in systems:
+        lines.append(
+            "- S5 (fotoğrafı doğrudan modele gönderme) çalıştırılmadı: uygulama fotoğrafı "
+            "sunucuya göndermez, S5 yalnızca karşılaştırma içindir."
+        )
+    write("e1_extraction.md", "\n".join(lines))
+
+    figure, axis = plt.subplots(figsize=(8, 4))
+    shown = [k for k in E1_SYSTEMS if k in systems]
+    width = 0.8 / len(shown)
+    colors = ["#9AA5A3", "#C8702A", "#5B8C85", "#0E5E57", "#2F4858"]
+    for index, key in enumerate(shown):
+        values = [systems[key]["fields"][f]["value"] * 100 for f in E1_FIELDS]
+        positions = [x + (index - (len(shown) - 1) / 2) * width for x in range(len(E1_FIELDS))]
+        axis.bar(positions, values, width, label=key, color=colors[index % len(colors)])
+    axis.set_xticks(range(len(E1_FIELDS)), list(E1_FIELDS.values()))
+    axis.set_ylim(0, 105)
+    axis.set_ylabel("Doğru (%)")
+    axis.set_title(f"E1: alan doğruluğu ({n} gerçek fiş)")
+    axis.legend(fontsize=8, ncol=len(shown))
+    figure.tight_layout()
+    figure.savefig(REPORT_ASSETS / "e1_fields.png", dpi=150)
+    plt.close(figure)
+    return ["e1_extraction.md", "e1_fields.png"]
 
 
 # ---- E2 -----------------------------------------------------------------------------------------
@@ -295,6 +418,8 @@ def e2_assets() -> list[str]:
 
 def index(made: list[str]) -> None:
     captions: dict[str, Any] = {
+        "e1_extraction.md": "E1 fiş okuma, gerçek fişler: alan doğruluğu, ürün kalemleri (Tablo E1-1, E1-2)",
+        "e1_fields.png": "E1 fiş okuma: sistemlere göre alan doğruluğu",
         "e2_matching.md": "E2 eşleştirme, sentetik çiftler: sistemler ve eşikler (Tablo E2-1, E2-2)",
         "e2_pr_curves.png": "E2 eşleştirme, sentetik çiftler: kesinlik-duyarlılık eğrileri",
         "e3_assistant.md": "E3 asistan: ölçütler, gruplar, hata analizi (Tablo E3-1 – E3-3)",
@@ -306,8 +431,8 @@ def index(made: list[str]) -> None:
         "# Rapor tabloları ve şekilleri (P15)",
         "",
         "`ai/experiments/make_report_assets.py` ile her deneyin son gerçek çalışmasından üretilir. "
-        "Elle yazılmış sayı yoktur. E2 (eşleştirme) sentetik çiftlerle ölçüldü; "
-        "E1 (fiş okuma) ölçümü bitince eklenecek.",
+        "Elle yazılmış sayı yoktur. E1 gerçek fişlerle, E2 (eşleştirme) sentetik çiftlerle "
+        "ölçüldü. E3 için son TAMAMLANMIŞ çalışma kullanılır.",
         "",
     ]
     lines += [f"- `{name}`: {captions.get(name, '')}" for name in made]
@@ -315,7 +440,7 @@ def index(made: list[str]) -> None:
 
 
 def main() -> None:
-    made = e2_assets() + e3_assets() + e4_assets()
+    made = e1_assets() + e2_assets() + e3_assets() + e4_assets()
     index(made)
     print("written:", ", ".join(made))
 

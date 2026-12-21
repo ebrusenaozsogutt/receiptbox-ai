@@ -21,7 +21,7 @@ Update after every phase. Newest entry on top of the log.
 | P12 | Products, warranties, returns, refunds | ✅ Done | 2026-11-25 |
 | P13 | Reminders & local notifications | ✅ Done | 2026-11-26 |
 | P14 | AI assistant | ✅ Done | 2026-11-26 |
-| P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 running (95/105) | |
+| P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 done (105/105); E3 rerun for assistant.v2 running (31/88) | |
 | P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security, error handling, demo data and script, release build done; architecture document and README done; D-024 and D-025 coded; open: the phone, E3 rerun | |
 
 Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
@@ -35,6 +35,12 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Manual test steps for the owner:
 - Known gaps / follow-ups:
 -->
+
+### 2026-12-21 — E1 done; E3 rerun day 1 (assistant.v2)
+- Done: E1 on all 105 test receipts (144 labelled in all). S1 / S4: total 32.4 / 95.2 %, category 0 / 92.4 %, date 61.0 / 80.0 %, merchant 16.7 / 46.7 % (n = 30 verified), item F1 0.26 / 0.86. Table and figure in `docs/report_assets/e1_*` (`make_report_assets.py` now makes them). P15 criteria for E1 and the report assets ticked.
+- E3 rerun with `assistant.v2`: 31 of 88 questions, all correct. The five "geçen ay" questions got the right month and year on the first call (A02, A08, B02 were wrong in v1); the backend check was not needed once. B04 ended as the template answer (the model's first answer had a number the tool did not return), with the right amount.
+- The report keeps the last complete E3 run (v1) until the rerun is complete.
+- Open: E3 57 questions (about 2 more quota days); the owner's notes on 10 E1 errors; S5 not run (the owner decides).
 
 ### 2026-12-20 — E1 day 3
 - Done: 95 of 105 test receipts (80 requests, the experiment budget). Interim, S1 / S2 / S3 / S4: total 32.6 / 94.7 / 94.7 / 94.7 %, date 58.9 / 77.9 / 80.0 / 80.0 %, category 0 / 92.6 / 91.6 / 91.6 %, merchant 17.2 / 44.8 / 44.8 / 44.8 %, item F1 0.26 / 0.85 / 0.86 / 0.86. Final numbers and CIs come with the last 10 receipts.
