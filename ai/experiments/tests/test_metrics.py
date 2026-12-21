@@ -125,3 +125,11 @@ def test_helpers() -> None:
     assert mean([1, 2, 3]) == 2.0
     assert percentile([1, 2, 3, 4], 50) == 2.5
     assert math.isclose(percentile(list(range(101)), 95), 95)
+
+
+def test_item_names_fold_the_turkish_letters_like_shop_names() -> None:
+    """Printers and OCR drop them in item names too: the same rule as normalize_merchant."""
+    assert match_items(
+        [{"name": "ÜZÜM ÇEKİRDEKSİZ BEYAZ", "total_minor": 17760}],
+        [{"name": "UZUM CEKIRDEKSIZ BEYAZ", "total_minor": 17760}],
+    ) == ItemCounts(1, 1, 1)

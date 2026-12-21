@@ -78,12 +78,21 @@ def load_dataset(name: str, root: Path = DATASETS) -> list[Receipt]:
     return receipts
 
 
+# The labelling help once read "yeni değer = düzelt" and the owner typed that in front of 17 shop
+# names (P-139). Dropped when a value is typed and when gold is read, so the labels stay as typed.
+_HELP_PREFIX = re.compile(r"^\s*yeni\s+de[ğg]er\s*=\s*", re.IGNORECASE)
+
+
+def without_help_prefix(value: Any) -> Any:
+    return _HELP_PREFIX.sub("", value) if isinstance(value, str) else value
+
+
 def verified_gold(gold: dict[str, Any] | None) -> dict[str, Any]:
     """Only the fields the owner confirmed: {"merchant": ..., "items": [...], ...}."""
     if not gold:
         return {}
     out = {
-        name: entry["value"]
+        name: without_help_prefix(entry["value"])
         for name, entry in gold.get("fields", {}).items()
         if entry.get("verified")
     }

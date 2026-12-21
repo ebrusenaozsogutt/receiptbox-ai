@@ -15,7 +15,7 @@ import random
 from collections.abc import Callable
 from typing import Any
 
-from rbx_eval.e1 import Receipt, split_of, to_iso_date, to_minor
+from rbx_eval.e1 import Receipt, split_of, to_iso_date, to_minor, without_help_prefix
 
 from app.models.enums import CategoryKey
 
@@ -26,7 +26,7 @@ FIELD_PROMPTS = {
     "category": "Kategori (" + ", ".join(k.value for k in CategoryKey) + ")",
 }
 HELP = (
-    "Enter = doğru, yeni değer = düzelt, - = fişte yok, ? = şimdilik geç (doğrulanmaz), "
+    "Enter = doğru, düzeltmek için doğrusunu yaz, - = fişte yok, ? = şimdilik geç (doğrulanmaz), "
     "q = kaydet ve çık"
 )
 
@@ -73,7 +73,7 @@ def answer_field(field: str, prefill: Any, answer: str) -> dict[str, Any]:
         return {"value": prefill, "verified": False}
     if answer == "-":
         return {"value": None, "verified": True}
-    return {"value": parse_field(field, answer), "verified": True}
+    return {"value": parse_field(field, without_help_prefix(answer)), "verified": True}
 
 
 def parse_item(line: str) -> dict[str, Any]:

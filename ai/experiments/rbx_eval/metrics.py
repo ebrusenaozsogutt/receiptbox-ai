@@ -73,7 +73,7 @@ class ItemCounts:
 
 
 def name_similarity(a: str, b: str) -> float:
-    return fuzz.ratio(normalize_alias_key(a), normalize_alias_key(b))
+    return fuzz.ratio(normalize_merchant(a), normalize_merchant(b))
 
 
 def match_items(

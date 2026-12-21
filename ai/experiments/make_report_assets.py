@@ -279,11 +279,16 @@ def e1_assets() -> list[str]:
             lines.append(
                 f"| {label} | {pct(i['precision'])} | {pct(i['recall'])} | {pct(i['f1'])} |"
             )
-    live = sorted(
-        float(r["latency_ms"])
-        for r in rows
-        if r["system"] == "S2" and r["latency_ms"] and float(r["latency_ms"]) >= LIVE_MS
-    )
+    # A rerun from the cache has no live request: the times come from every run of the dataset.
+    by_receipt: dict[str, float] = {}
+    for folder in sorted(p for p in run.parent.iterdir() if p.is_dir()):
+        table = folder / "per_receipt.csv"
+        if not table.is_file():
+            continue
+        for r in csv.DictReader(table.open(encoding="utf-8")):
+            if r["system"] == "S2" and r["latency_ms"] and float(r["latency_ms"]) >= LIVE_MS:
+                by_receipt[r["rid"]] = float(r["latency_ms"])
+    live = sorted(by_receipt.values())
     rejected = sum(1 for r in rows if r["system"] == "S3" and r["error"])
     lines += [
         "",
@@ -296,7 +301,7 @@ def e1_assets() -> list[str]:
     if live:
         median = live[len(live) // 2] / 1000
         lines.append(
-            f"- Süre: önbellekten gelmeyen {len(live)} istekte medyan {median:.1f} sn ".replace(
+            f"- Süre: önbellekten gelmeyen {len(live)} istekte (tüm çalışmalar) medyan {median:.1f} sn ".replace(
                 ".", ","
             )
             + "(ölçüm birkaç güne yayıldığı için çoğu cevap önbellekten okundu). Token sayısı "

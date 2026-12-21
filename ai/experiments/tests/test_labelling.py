@@ -167,3 +167,16 @@ def test_category_must_be_one_of_the_13() -> None:
     with pytest.raises(ValueError):
         labelling.parse_field("category", "MARKET")
     assert labelling.parse_field("category", "grocery") == "GROCERY"
+
+
+@pytest.mark.parametrize(
+    "typed", ["yeni değer = KILIÇLAR AVM", "Yeni değer=KILIÇLAR AVM", "yeni deger = KILIÇLAR AVM"]
+)
+def test_the_help_text_typed_in_front_of_a_new_value_is_dropped(typed: str) -> None:
+    """The help said "yeni değer = düzelt"; the owner typed it in front of the new shop names
+    (P-139)."""
+    assert labelling.answer_field("merchant", "KILICLAR", typed) == {
+        "value": "KILIÇLAR AVM",
+        "verified": True,
+    }
+    assert "yeni değer =" not in labelling.HELP

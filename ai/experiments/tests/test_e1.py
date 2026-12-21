@@ -134,3 +134,9 @@ def test_the_dataset_layout() -> None:
         assert receipts[0].image is None  # named, but the file is not there
     finally:
         shutil.rmtree(root)
+
+
+def test_gold_written_with_the_help_text_in_front_is_read_without_it() -> None:
+    gold = {"fields": {"merchant": {"value": "yeni değer = MEDİA MARKT", "verified": True}}}
+
+    assert e1.verified_gold(gold) == {"merchant": "MEDİA MARKT"}
