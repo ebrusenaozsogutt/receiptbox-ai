@@ -21,7 +21,7 @@ Update after every phase. Newest entry on top of the log.
 | P12 | Products, warranties, returns, refunds | ✅ Done | 2026-11-25 |
 | P13 | Reminders & local notifications | ✅ Done | 2026-11-26 |
 | P14 | AI assistant | ✅ Done | 2026-11-26 |
-| P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 done (105/105); E3 rerun for assistant.v2 running (31/88) | |
+| P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 done (105/105); E3 rerun for assistant.v2 running (65/88) | |
 | P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security, error handling, demo data and script, release build done; architecture document and README done; D-024 and D-025 coded; open: the phone, E3 rerun | |
 
 Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
@@ -35,6 +35,11 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Manual test steps for the owner:
 - Known gaps / follow-ups:
 -->
+
+### 2026-12-22 — E3 rerun day 2 (assistant.v2)
+- 65 of 88 questions asked, 63 correct (96.9 %, CI 92.3 - 100). All 13 "geçen ay" questions so far had the right month and year; the backend check refused nothing. One turn was corrected once by the number check (D10) and then answered right.
+- Wrong: E04 gave the right amount without the shop (Migros), as in v1. F04 said the right date (28 Kasım 2026) but did not name the product, which the gold asks for.
+- Next: the last 23 questions on the next quota day, then the report with the complete v2 run.
 
 ### 2026-12-21 — E1 done; E3 rerun day 1 (assistant.v2)
 - Done: E1 on all 105 test receipts (144 labelled in all). S1 / S4: total 32.4 / 95.2 %, category 0 / 92.4 %, date 61.0 / 80.0 %, merchant 16.7 / 46.7 % (n = 30 verified), item F1 0.28 / 0.87 (after P-139). Table and figure in `docs/report_assets/e1_*` (`make_report_assets.py` now makes them). P15 criteria for E1 and the report assets ticked.
