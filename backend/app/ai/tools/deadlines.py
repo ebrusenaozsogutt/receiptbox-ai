@@ -30,6 +30,7 @@ from app.services.transaction_service import TransactionService
 _MONTH_PATTERN = r"^\d{4}-\d{2}$"
 DeadlineType = Literal["WARRANTY", "RETURN", "INSTALLMENT_END"]
 MAX_DEADLINES = 20
+DEFAULT_DAYS = 30
 MAX_PRODUCT_ACTIONS = 3
 
 PAYMENT_STATUS_TR = {
@@ -43,16 +44,26 @@ PAYMENT_STATUS_TR = {
 
 
 class UpcomingDeadlinesArgs(ToolArgs):
-    days: int = Field(default=30, description="How many days ahead to look, at most 365.")
+    days: int | None = Field(
+        default=None,
+        description=(
+            "How many days ahead to look, at most 365. Default 30; for INSTALLMENT_END alone "
+            "leave it empty: every running plan is listed, however late it ends."
+        ),
+    )
     types: list[DeadlineType] | None = Field(
         default=None, description="Which deadlines; empty means all three."
     )
 
 
 async def _upcoming_deadlines(ctx: ToolContext, args: UpcomingDeadlinesArgs) -> Output:
-    days = clamp_int(args.days, 1, 365)
     wanted = set(args.types or ("WARRANTY", "RETURN", "INSTALLMENT_END"))
-    until = ctx.today + timedelta(days=days)
+    # "When do my installments end?" has no horizon: with the default the answer was "no record"
+    # for a plan that ends in two months (D-026). None = no limit.
+    days: int | None = None
+    if args.days is not None or wanted != {"INSTALLMENT_END"}:
+        days = clamp_int(DEFAULT_DAYS if args.days is None else args.days, 1, 365)
+    until = date.max if days is None else ctx.today + timedelta(days=days)
     repo = ReminderRepository(ctx.session)
     items: list[dict[str, Any]] = []
 
@@ -98,7 +109,7 @@ async def _upcoming_deadlines(ctx: ToolContext, args: UpcomingDeadlinesArgs) -> 
     items.sort(key=lambda item: (item["date"], item["type"]))
     return {
         "today": ctx.today.isoformat(),
-        "until": until.isoformat(),
+        "until": None if days is None else until.isoformat(),
         "days": days,
         "count": len(items),
         "deadlines": items[:MAX_DEADLINES],
@@ -128,9 +139,12 @@ def _deadline_actions(args: UpcomingDeadlinesArgs, output: Output) -> list[Actio
 
 def _deadline_summary(args: UpcomingDeadlinesArgs, output: Output) -> str:
     items = output.get("deadlines") or []
+    days = output["days"]
     if not items:
-        return f"Önümüzdeki {output['days']} günde biten bir garanti, iade ya da taksit yok."
-    lines = [f"Önümüzdeki {output['days']} günde:"]
+        if days is None:
+            return "Devam eden bir taksitin yok."
+        return f"Önümüzdeki {days} günde biten bir garanti, iade ya da taksit yok."
+    lines = ["Taksitlerinin bitişi:" if days is None else f"Önümüzdeki {days} günde:"]
     for item in items[:6]:
         when = date.fromisoformat(item["date"])
         if item["type"] == "WARRANTY":
