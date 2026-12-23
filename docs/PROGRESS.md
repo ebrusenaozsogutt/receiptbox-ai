@@ -39,7 +39,7 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 ### 2026-12-23 — installment ends (D-026), assistant.v3
 - Done: "X taksitlerim ne zaman bitiyor?" lists every running plan, not only those ending in 30 days; the prompt names the tool (P-140).
 - Checks: the new tests failed first, then passed. Backend 1747 tests, run in three parts; the two counts in `test_seed.py` failed in the split run only because `test_migrations.py`, which rebuilds the tables before them, was in another part; run alone they pass. Experiments 55 tests, ruff clean.
-- E3 for `assistant.v3` started the same day (about 180 requests, 3 quota days). Until it is complete the report shows v2.
+- E3 for `assistant.v3` started the same day: 11 of 88 questions, all correct (22 requests left of the day). About 155 requests, 2 more quota days. The installment questions (group G) come on the last day. Until it is complete the report shows v2.
 
 ### 2026-12-23 — E3 rerun complete (assistant.v2)
 - Result: 84 of 88 correct (95.5 %, CI 90.9 - 98.9); v1 had 85. The year of "geçen ay" is right in 14 of 14 questions (v1: 10 of 14), so D-024 is met; the backend check was never needed. No unsupported number in a final answer.
