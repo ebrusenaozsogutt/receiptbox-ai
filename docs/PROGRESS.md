@@ -21,8 +21,8 @@ Update after every phase. Newest entry on top of the log.
 | P12 | Products, warranties, returns, refunds | ✅ Done | 2026-11-25 |
 | P13 | Reminders & local notifications | ✅ Done | 2026-11-26 |
 | P14 | AI assistant | ✅ Done | 2026-11-26 |
-| P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 done (105/105); E3 rerun for assistant.v2 running (65/88) | |
-| P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security, error handling, demo data and script, release build done; architecture document and README done; D-024 and D-025 coded; open: the phone, E3 rerun | |
+| P15 | Evaluation harness & experiments | 🟨 E2 (synthetic), E3, E4 done; E1 done (105/105); E3 rerun for assistant.v2 done (84/88); all criteria met; open: the owner's E1 error notes, S5 decision | |
+| P16 | Hardening, security tests, demo | 🟨 Masker (D-022, D-023), security, error handling, demo data and script, release build done; architecture document and README done; D-024 and D-025 coded, D-024 measured; open: the phone, R-005 decision | |
 
 Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 
@@ -36,6 +36,13 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-23 — E3 rerun complete (assistant.v2)
+- Result: 84 of 88 correct (95.5 %, CI 90.9 - 98.9); v1 had 85. The year of "geçen ay" is right in 14 of 14 questions (v1: 10 of 14), so D-024 is met; the backend check was never needed. No unsupported number in a final answer.
+- Fixed since v1: A02, B02. Worse than v1: F04 (right date, product not named), G06 and G07 ("Koçtaş / Zara taksitleri ne zaman bitiyor?"). E04 as in v1.
+- G06 / G07: the model searched products first. In G07 it then asked for installment ends without `days`, got the default 30 days (nothing), called the schedule with a wrong argument and said there is no record, although the plan ends in January 2027. In G06 the turn did not finish and the template listed the purchase. The 30-day default is not new; whether the new prompt text caused the other tool choice cannot be told from one run per version. Proposal: R-005.
+- The report shows the v2 run and Tablo E3-4 compares v1 and v2. The first complete v2 run is reported; it was not repeated for a better number.
+- Next: the owner decides on R-005 (needs `assistant.v3` and E3 again, about 3 quota days).
+
 ### 2026-12-22 — E3 rerun day 2 (assistant.v2)
 - 65 of 88 questions asked, 63 correct (96.9 %, CI 92.3 - 100). All 13 "geçen ay" questions so far had the right month and year; the backend check refused nothing. One turn was corrected once by the number check (D10) and then answered right.
 - Wrong: E04 gave the right amount without the shop (Migros), as in v1. F04 said the right date (28 Kasım 2026) but did not name the product, which the gold asks for.
@@ -43,7 +50,7 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 
 ### 2026-12-21 — E1 done; E3 rerun day 1 (assistant.v2)
 - Done: E1 on all 105 test receipts (144 labelled in all). S1 / S4: total 32.4 / 95.2 %, category 0 / 92.4 %, date 61.0 / 80.0 %, merchant 16.7 / 46.7 % (n = 30 verified), item F1 0.28 / 0.87 (after P-139). Table and figure in `docs/report_assets/e1_*` (`make_report_assets.py` now makes them). P15 criteria for E1 and the report assets ticked.
-- E3 rerun with `assistant.v2`: 31 of 88 questions, all correct. The five "geçen ay" questions got the right month and year on the first call (A02, A08, B02 were wrong in v1); the backend check was not needed once. B04 ended as the template answer (the model's first answer had a number the tool did not return), with the right amount.
+- E3 rerun with `assistant.v2`: 31 of 88 questions, all correct. The five "geçen ay" questions got the right month and year on the first call (A02, A08, B02 were wrong in v1); the backend check was not needed once. B04 ended as the template answer, with the right amount: the model did not answer within the 20 s limit. (Corrected 2026-12-23: this line first blamed an invented number, which the run does not show.)
 - The report keeps the last complete E3 run (v1) until the rerun is complete.
 - Error analysis: 10 E1 errors listed for the owner in `ai/datasets/e1_error_notes.md` (git-ignored: real receipts). Two scoring fixes found on the way (P-139).
 - Open: E3 57 questions (about 2 more quota days); the owner's notes in that file; S5 not run (the owner decides).

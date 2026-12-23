@@ -45,6 +45,8 @@ Format: `D-NNN · date · decision · reason`. Only the owner moves items from "
 
 _(Claude Code: write feature ideas here instead of implementing them.)_
 
+- **R-005 (2026-12-23, from the E3 rerun):** "X taksitlerim ne zaman bitiyor?" can end in "bilgi bulamadım" although the plan exists (E3 G07; G06 also failed). Proposal: `get_upcoming_deadlines` looks 365 days ahead when only installment ends are asked and no `days` is given, and the prompt names the tool for this question. Needs `assistant.v3` and E3 again (about 180 requests, 3 quota days).
+
 _(R-001 – R-003, proposed from the P15 part A results, were approved on 2026-11-27: see D-022 – D-024. R-004 was approved on 2026-12-17: see D-025.)_
 
 Implementation choices made in P00 that the owner may want to confirm (none adds scope):

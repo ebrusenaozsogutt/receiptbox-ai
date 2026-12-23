@@ -28,7 +28,7 @@ Play Store publishing, cloud deployment (documented as future work), any new fea
 - [x] Log audit finds no sensitive content.
 - [ ] Demo script runs end-to-end twice in a row on a real phone with fresh seed.
 - [ ] Release APK installs and runs against the demo backend.
-- [ ] D-022 – D-024 implemented and re-measured with E4 / E3 (numbers in PROGRESS).
+- [x] D-022 – D-024 implemented and re-measured with E4 / E3 (numbers in PROGRESS). *(D-024: "geçen ay" 10/14 → 14/14; all questions 85/88 → 84/88, see R-005.)*
 - [ ] CI green; PROGRESS shows all phases ✅.
 
 ## Tests

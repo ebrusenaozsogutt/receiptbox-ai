@@ -7,17 +7,19 @@ run gets no asset. E2 uses synthetic pairs and every caption says so (P-132).
 
 import csv
 import json
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import matplotlib
 
 matplotlib.use("Agg")
-from rbx_eval import REPORT_ASSETS  # noqa: E402
+from rbx_eval import REPORT_ASSETS, e3  # noqa: E402
 from rbx_eval.runs import latest_run  # noqa: E402
 
 import matplotlib.pyplot as plt  # noqa: E402
 
+E3_TODAY = date(2026, 11, 26)  # assistant_benchmark.yaml
 GROUP_TR = {
     "category_period": "Kategori + dönem",
     "merchant": "Tek mağaza",
@@ -31,17 +33,81 @@ GROUP_TR = {
 }
 
 
-def latest_complete_e3() -> Path | None:
-    """The newest E3 run that asked every question: a rerun spread over several quota days
+def complete_e3_runs() -> list[Path]:
+    """The E3 runs that asked every question, newest first: a rerun spread over several quota days
     (D-016) must not replace the report's numbers with a half-finished one."""
     folder = latest_run("e3")
     if folder is None:
-        return None
+        return []
+    runs = []
     for run in sorted((p for p in folder.parent.iterdir() if p.is_dir()), reverse=True):
         summary = run / "summary.json"
         if summary.is_file() and json.loads(summary.read_text("utf-8")).get("complete"):
-            return run
-    return folder
+            runs.append(run)
+    return runs
+
+
+def e3_prompt(run: Path) -> str:
+    """Runs before the prompt version was recorded are assistant.v1."""
+    return json.loads((run / "summary.json").read_text("utf-8")).get(
+        "prompt_version", "assistant.v1"
+    )
+
+
+def e3_versions(new: Path, old: Path) -> list[str]:
+    """Tablo E3-4: the same questions with the previous prompt version (D-024)."""
+
+    def counts(run: Path) -> dict[str, tuple[int, int]]:
+        rows = list(csv.DictReader((run / "questions.csv").open(encoding="utf-8")))
+        months = [
+            e3.last_month_ok(r["question"], E3_TODAY, json.loads(r["tool_args"]))
+            for r in rows
+            if r.get("refused_calls", "0") == "0"
+        ]
+        asked = [m for m in months if m is not None]
+        return {
+            "Doğru cevap": (sum(r["correct"] == "True" for r in rows), len(rows)),
+            "'Geçen ay' için doğru yıl ve ay": (sum(asked), len(asked)),
+        }
+
+    before, after = counts(old), counts(new)
+    lines = [
+        "",
+        f"**Tablo E3-4. İstem sürümlerinin karşılaştırması** ({e3_prompt(old)} → {e3_prompt(new)}, "
+        "aynı sorular, her sürüm bir kez çalıştırıldı).",
+        "",
+        f"| Ölçüt | {e3_prompt(old)} | {e3_prompt(new)} |",
+        "|---|---:|---:|",
+    ]
+    lines += [f"| {k} | {b}/{n} | {after[k][0]}/{after[k][1]} |" for k, (b, n) in before.items()]
+
+    def answers(run: Path) -> dict[str, dict[str, str]]:
+        rows = csv.DictReader((run / "questions.csv").open(encoding="utf-8"))
+        return {r["id"]: r for r in rows}
+
+    was, now = answers(old), answers(new)
+    fixed = [i for i in now if now[i]["correct"] == "True" != was[i]["correct"]]
+    broken = [i for i in now if was[i]["correct"] == "True" != now[i]["correct"]]
+    # A template without a hallucination: the model did not finish the turn (20 s limit, 503).
+    unfinished = [
+        i
+        for i, r in now.items()
+        if r["outcome"] == "TEMPLATE" and r["first_answer_hallucinated"] != "True"
+    ]
+    lines += [
+        "",
+        f"Düzelen sorular: {', '.join(fixed) or '-'}. Bozulan: {', '.join(broken) or '-'}.",
+    ]
+    if unfinished:
+        lines.append(
+            f"Modelin cevabı tamamlayamadığı (süre sınırı ya da servis hatası) sorular: "
+            f"{', '.join(unfinished)}; cevap son araç sonucundan şablonla verildi."
+        )
+    lines.append(
+        "Ölçüm birkaç güne yayıldı; önceki günlerde tamamlanamayan bir soru, kalan sorularla "
+        "birlikte yeniden sorulur (gelen cevaplar önbellektedir)."
+    )
+    return lines
 
 
 def pct(value: float) -> str:
@@ -139,9 +205,11 @@ def e4_assets() -> list[str]:
 
 
 def e3_assets() -> list[str]:
-    run = latest_complete_e3()
-    if run is None:
+    runs = complete_e3_runs()
+    if not runs:
         return []
+    run = runs[0]
+    previous = next((r for r in runs if e3_prompt(r) != e3_prompt(run)), None)
     summary = json.loads((run / "summary.json").read_text("utf-8"))
     rows = list(csv.DictReader((run / "questions.csv").open(encoding="utf-8")))
     partial = (
@@ -197,12 +265,18 @@ def e3_assets() -> list[str]:
             "",
             "**Tablo E3-3. Yanlış cevaplar (hata analizi).**",
             "",
-            "| Soru | Çağrılan araç ve argümanlar | Cevap |",
-            "|---|---|---|",
+            "| No | Soru | Çağrılan araç ve argümanlar | Cevap |",
+            "|---|---|---|---|",
         ]
         for r in wrong:
             args = r["tool_args"].replace("|", "/")
-            lines.append(f"| {r['question']} | {r['tools_called']} `{args}` | {r['answer']} |")
+            lines.append(
+                f"| {r['id']} | {r['question']} | {r['tools_called']} `{args}` | "
+                + " ".join(r["answer"].split())
+                + " |"
+            )
+    if previous is not None:
+        lines += e3_versions(run, previous)
     write("e3_assistant.md", "\n".join(lines))
 
     figure, axis = plt.subplots(figsize=(7, 4))
@@ -427,7 +501,7 @@ def index(made: list[str]) -> None:
         "e1_fields.png": "E1 fiş okuma: sistemlere göre alan doğruluğu",
         "e2_matching.md": "E2 eşleştirme, sentetik çiftler: sistemler ve eşikler (Tablo E2-1, E2-2)",
         "e2_pr_curves.png": "E2 eşleştirme, sentetik çiftler: kesinlik-duyarlılık eğrileri",
-        "e3_assistant.md": "E3 asistan: ölçütler, gruplar, hata analizi (Tablo E3-1 – E3-3)",
+        "e3_assistant.md": "E3 asistan: ölçütler, gruplar, hata analizi (Tablo E3-1 – E3-4)",
         "e3_correct_by_group.png": "E3 asistan: gruplara göre doğru cevap oranı",
         "e4_privacy.md": "E4 gizlilik: türe göre recall, yanlış pozitif, OCR hatası (Tablo E4-1 – E4-3)",
         "e4_recall_by_type.png": "E4 gizlilik: türe göre maskeleme başarısı ve %95 GA",
