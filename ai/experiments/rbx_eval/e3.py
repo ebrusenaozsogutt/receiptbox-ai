@@ -119,3 +119,9 @@ def score(
         }
     )
     return result
+
+
+def connection_lost(outcomes: list[str], limit: int = 3) -> bool:
+    """The last `limit` turns got no answer at all. Every try uses up a request of the day, so the
+    run stops (2026-12-24: the computer went to sleep and 14 questions failed)."""
+    return len(outcomes) >= limit and all(o == "FAILED" for o in outcomes[-limit:])

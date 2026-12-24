@@ -36,6 +36,12 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - Known gaps / follow-ups:
 -->
 
+### 2026-12-24 — E3 for assistant.v3, day 2
+- 43 of 88 questions answered so far, 42 correct (E04 wrong as in v1 and v2: right amount, Migros not named).
+- 14 questions (A13 - A16, B01, B02, B06 - B12, C01) got no answer: the computer went to sleep during the run and the Wi-Fi dropped. They are not cached and are asked again; they are not counted as wrong answers. Each try used up a request of the day.
+- Now the run stops after 3 turns in a row without an answer, a run with failed turns is not "complete" (the report does not use it), and a failed try is not saved as an answer time.
+- Next: 45 questions, about 90 requests: 2 more quota days. Keep the computer awake during the run. The installment questions (group G) are among the last.
+
 ### 2026-12-23 — installment ends (D-026), assistant.v3
 - Done: "X taksitlerim ne zaman bitiyor?" lists every running plan, not only those ending in 30 days; the prompt names the tool (P-140).
 - Checks: the new tests failed first, then passed. Backend 1747 tests, run in three parts; the two counts in `test_seed.py` failed in the split run only because `test_migrations.py`, which rebuilds the tables before them, was in another part; run alone they pass. Experiments 55 tests, ruff clean.

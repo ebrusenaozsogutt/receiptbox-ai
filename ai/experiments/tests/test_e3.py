@@ -157,3 +157,10 @@ def test_the_wrong_years_of_assistant_v1_would_now_be_refused() -> None:
         except ToolArgumentError:
             refused.append(question_id)
     assert refused == ["A02", "A08", "B02", "H04"]
+
+
+def test_the_run_stops_when_the_model_cannot_be_reached() -> None:
+    assert e3.connection_lost(["ANSWERED", "FAILED", "FAILED", "FAILED"])
+    assert not e3.connection_lost(["FAILED", "FAILED"])
+    assert not e3.connection_lost(["FAILED", "FAILED", "ANSWERED"])
+    assert not e3.connection_lost(["FAILED", "FAILED", "TEMPLATE", "FAILED"])

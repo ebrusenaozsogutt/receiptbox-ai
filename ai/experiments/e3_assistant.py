@@ -130,7 +130,7 @@ async def run() -> int:
             calls = [c.as_dict() for c in records]
             used = [c.args for c in records if c.error is None]
             live = cache.misses - misses_before
-            if live and cache.hits == hits_before:
+            if live and cache.hits == hits_before and recording.error is None:
                 latencies[q["id"]] = round(elapsed * 1000)
             executor = recording.executor
             allowed = (
@@ -170,6 +170,10 @@ async def run() -> int:
             )
             ok = f"tool={scores['tool_ok']!s:5} correct={scores['correct']!s:5}"
             print(f"{q['id']} {outcome:9} {ok} live={live}")
+            if e3.connection_lost([r["outcome"] for r in rows]):
+                stopped = q["id"]
+                print(f"The model could not be reached, stopped at {stopped}: run again later.")
+                break
             wait = live * config["pace_seconds"] - (time.monotonic() - started)
             if wait > 0:
                 time.sleep(wait)
@@ -205,7 +209,8 @@ def summarize(rows: list[dict[str, Any]], planned: int, stopped: str | None) -> 
     return {
         "planned_questions": planned,
         "asked": len(rows),
-        "complete": stopped is None and len(rows) == planned,
+        # A failed turn is not cached and not an answer: it is asked again in the next run.
+        "complete": stopped is None and len(rows) == planned == len(answered),
         "stopped_at": stopped,
         "failed_turns": len(rows) - len(answered),
         "tool_selection_accuracy": est([r["tool_ok"] for r in rows]),
